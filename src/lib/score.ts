@@ -211,11 +211,15 @@ export function scoreForecast(hours: HourlyPoint[], goal: LightGoal, lat: number
     .filter((h) => h.time + HOUR > now);
 }
 
-/** The best hours, at least `gapHours` apart, highest first. */
+/** Nearer forecasts are more trustworthy, so they rank a little higher at equal scores. */
+const CONFIDENCE_WEIGHT: Record<Confidence, number> = { high: 1, medium: 0.95, low: 0.85 };
+const rankValue = (s: HourScore) => (s.score ?? 0) * CONFIDENCE_WEIGHT[s.confidence];
+
+/** The best hours, at least `gapHours` apart, best first (score weighted by forecast confidence). */
 export function bestSlots(scores: HourScore[], count = 5, gapHours = 3, minScore = 5): HourScore[] {
   const sorted = scores
     .filter((s): s is HourScore & { score: number } => s.score !== null && s.score >= minScore)
-    .sort((a, b) => b.score - a.score || a.time - b.time);
+    .sort((a, b) => rankValue(b) - rankValue(a) || a.time - b.time);
   const picked: HourScore[] = [];
   for (const s of sorted) {
     if (picked.every((p) => Math.abs(p.time - s.time) >= gapHours * HOUR)) picked.push(s);

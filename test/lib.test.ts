@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -109,7 +110,7 @@ test('best slots are spaced apart and sorted best first', () => {
   const best = bestSlots(scores, 3, 3);
   assert.equal(best.length, 3);
   for (let i = 1; i < best.length; i++) {
-    assert.ok((best[i - 1].score ?? 0) >= (best[i].score ?? 0));
+    assert.ok((best[i - 1].score ?? 0) >= (best[i].score ?? 0) * 0.85);
     for (let j = 0; j < i; j++) assert.ok(Math.abs(best[i].time - best[j].time) >= 3 * 3600_000);
   }
 });
@@ -118,4 +119,12 @@ test('times are shown in the location time zone', () => {
   assert.equal(formatTime(MIDSUMMER_NOON, 'Europe/London'), '13:00');
   assert.equal(formatTime(MIDSUMMER_NOON, 'America/New_York'), '08:00');
   assert.equal(dayKey(Date.UTC(2026, 5, 21, 23, 30), 'Europe/London'), '2026-06-22');
+});
+
+test('a near-term slot outranks a slightly better one two weeks out', () => {
+  const now = Date.UTC(2026, 5, 21, 0);
+  const soon = hour(Date.UTC(2026, 5, 21, 12), { cloudHigh: 10 });
+  const far = hour(Date.UTC(2026, 6, 3, 12));
+  const scores = scoreForecast([soon, far], 'direct-sun', LONDON.lat, LONDON.lon, now);
+  assert.equal(bestSlots(scores, 1)[0].time, soon.time);
 });

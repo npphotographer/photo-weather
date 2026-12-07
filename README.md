@@ -1,56 +1,39 @@
-# Welcome to your Expo app 👋
+# Photo Weather
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A weather app for photographers. For each saved location it scores every hour of the next 15 days
+for the light you want (direct sun, soft light, dramatic sky or twilight), ranks the best times,
+and explains each score.
 
-## Get started
+Runs on Android, iOS and the web from one Expo (React Native) codebase.
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run it
 
 ```bash
-npm run reset-project
+npm install
+npx expo start          # then press w for web, or scan the QR code with Expo Go on Android
+npm test                # unit tests for scoring, sun maths, parsing and time zones
+npx tsc --noEmit        # type check
+npx expo export --platform web   # static web build in dist/
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## How it is organised
 
-### Other setup steps
+- `src/lib/providers/` – weather sources behind one `WeatherProvider` interface. Open-Meteo is
+  active; `met-office.ts` is a ready slot for a Met Office Weather DataHub licence later.
+- `src/lib/score.ts` – the scoring rules and the plain-English reasons behind each score.
+- `src/lib/sun.ts` – sun position, golden hour and blue hour (SunCalc).
+- `src/app/` – screens (Expo Router).
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Data licensing
 
-## Learn more
+Only properly licensed sources are used, and every one is credited on the in-app Data credits screen.
 
-To learn more about developing your project with Expo, look at the following resources:
+| Source | Licence | Notes |
+| --- | --- | --- |
+| Open-Meteo forecast API | CC BY 4.0 | Free API is non-commercial only; a paid release needs a paid plan. Credit "Weather data by Open-Meteo.com" shown under every forecast. |
+| DWD ICON and ECMWF IFS models (via Open-Meteo) | CC BY 4.0 | Requested explicitly. UK Met Office models via Open-Meteo are **not** used because they are CC BY-SA. |
+| Open-Meteo geocoding (GeoNames) | CC BY 4.0 | Place search. |
+| SunCalc | BSD 2-Clause | Licence notice kept in node_modules and credited in app. |
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Do not add a data source without checking its licence for both personal and commercial use and
+adding it to the Data credits screen.

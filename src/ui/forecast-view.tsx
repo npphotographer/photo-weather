@@ -68,7 +68,7 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={[styles.page, { paddingTop: insets.top + 12 }]}
+      contentContainerStyle={[styles.page, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}
       refreshControl={<RefreshControl refreshing={loading && !!forecast} onRefresh={refresh} tintColor={t.muted} />}>
       <Header name={place?.name ?? (kind === 'here' ? 'Finding you…' : 'Loading…')} kind={kind} />
 
@@ -94,7 +94,17 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
           <View style={styles.section}>
             <LightTimes light={day.light} dayStart={day.start} dayEnd={day.end} tz={tz} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <ToolButton label="Sun tracker" icon={<SunIcon size={44} />} />
+              <ToolButton
+                label="Sun tracker"
+                icon={<SunIcon size={44} />}
+                onPress={() =>
+                  forecast &&
+                  router.push({
+                    pathname: '/sun-tracker',
+                    params: { lat: forecast.latitude, lon: forecast.longitude, name: place?.name ?? '', day: day.key, tz },
+                  })
+                }
+              />
               <ToolButton label="Cloud map" icon={<CloudIcon size={44} color={t.text} />} />
             </View>
           </View>
@@ -132,7 +142,7 @@ function Header({ name, kind }: { name: string; kind: 'here' | 'saved' }) {
   const toggle = useThemeToggle();
   return (
     <View style={styles.header}>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: 2, marginRight: 12 }}>
         {kind === 'here' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <PinIcon size={16} color={t.onBg} />
@@ -149,7 +159,7 @@ function Header({ name, kind }: { name: string; kind: 'here' | 'saved' }) {
             <T style={{ fontSize: 14, color: t.onBg }}>My places</T>
           </Pressable>
         )}
-        <T w="bold" style={{ fontSize: 30, lineHeight: 36, color: t.onBg }} numberOfLines={1}>
+        <T w="bold" style={{ fontSize: 24, lineHeight: 30, color: t.onBg }} numberOfLines={2}>
           {name}
         </T>
       </View>
@@ -277,14 +287,14 @@ function KeyLine({ colour, label, value }: { colour: string; label: string; valu
   );
 }
 
-function ToolButton({ label, icon }: { label: string; icon: React.ReactNode }) {
+function ToolButton({ label, icon, onPress }: { label: string; icon: React.ReactNode; onPress?: () => void }) {
   const t = useTheme();
   const [tapped, setTapped] = useState(false);
   return (
     <Pressable
-      onPress={() => setTapped(true)}
+      onPress={onPress ?? (() => setTapped(true))}
       accessibilityRole="button"
-      accessibilityLabel={`${label}, coming soon`}
+      accessibilityLabel={onPress ? label : `${label}, coming soon`}
       style={[styles.card, styles.tool, { backgroundColor: t.card }]}>
       {icon}
       <T w="semibold" style={{ fontSize: 14 }}>

@@ -18,3 +18,10 @@ export interface PickMapProps {
   /** Called when the map stops moving, with the point under the centre pin. */
   onCenter: (latitude: number, longitude: number) => void;
 }
+
+export interface SunMapProps {
+  dark: boolean;
+  latitude: number;
+  longitude: number;
+  zoom: number;
+}

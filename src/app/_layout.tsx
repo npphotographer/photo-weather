@@ -37,6 +37,7 @@ function Navigation() {
       <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: FONT.bold } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="place/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="sun-tracker" options={{ headerShown: false }} />
         <Stack.Screen name="pick-on-map" options={{ title: 'Search by map' }} />
         <Stack.Screen name="credits" options={{ title: 'Data sources and credits' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />

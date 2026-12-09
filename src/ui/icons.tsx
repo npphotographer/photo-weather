@@ -1,4 +1,5 @@
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { useId } from 'react';
+import Svg, { Circle, G, Mask, Path, Rect } from 'react-native-svg';
 
 import { C } from './theme';
 
@@ -31,12 +32,21 @@ export function CloudIcon({ size = 24, color = 'currentColor', label, fill }: P 
   );
 }
 
-/** Bright overcast: cloud with a sun peeking from behind. */
-export function BrightCloudIcon({ size = 24, color = 'currentColor', label }: P) {
+/** Bright overcast: a sun (same 8-ray style) partly hidden behind a cloud, with a clean gap between them. */
+const SMALL_CLOUD = 'M7.5 21a3.75 3.75 0 0 1-.5-7.5A5.5 5.5 0 0 1 17.5 12.5a4.25 4.25 0 0 1 0 8.5z';
+export function BrightCloudIcon({ size = 24, color, label }: P) {
+  const id = `bc${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
-    <Svg {...base(size, label)} strokeWidth={2}>
-      <Path d="M8 6.5a3.5 3.5 0 0 1 6.3-1.6M8.5 2v1.3M3.3 4.3l1 1M2 8.5h1.3" stroke={C.sun} />
-      <Path d="M7 20a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a4.5 4.5 0 0 1 0 9z" stroke={color} />
+    <Svg {...base(size, label)} strokeWidth={2} strokeLinecap="round">
+      <Mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+        <Rect x="0" y="0" width="24" height="24" fill="#fff" />
+        <Path d={SMALL_CLOUD} fill="#000" stroke="#000" strokeWidth={5} />
+      </Mask>
+      <G mask={`url(#${id})`} stroke={C.sun}>
+        <Circle cx="9" cy="9" r="3.5" />
+        <Path d="M9 1.5v2M1.5 9h2M3.7 3.7l1.4 1.4M14.3 3.7l-1.4 1.4M3.7 14.3l1.4-1.4M16.5 9h-2" />
+      </G>
+      <Path d={SMALL_CLOUD} stroke={color} />
     </Svg>
   );
 }

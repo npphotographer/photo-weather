@@ -148,7 +148,7 @@ function ZoomButton({ label, sign, onPress }: { label: string; sign: string; onP
   );
 }
 
-/** Four-item key, as approved: Golden, Blue, Sunrise, Sunset. */
+/** Four-item key: Golden, Blue, Sunrise, Sunset, stacked one per line (Neil, 2026-12-09). */
 export function SunKey() {
   const items: { label: string; colour: string; dashed?: boolean }[] = [
     { label: 'Golden', colour: SUN_COLOURS.golden },
@@ -174,7 +174,7 @@ export function SunKey() {
               }}
             />
           )}
-          <T muted style={{ fontSize: 11 }}>
+          <T muted style={{ fontSize: 12 }}>
             {k.label}
           </T>
         </View>
@@ -370,13 +370,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  key: { flexDirection: 'row', paddingHorizontal: 14, paddingVertical: 10 },
+  key: { paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
   keyItem: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
+    gap: 8,
   },
   play: {
     width: 44,

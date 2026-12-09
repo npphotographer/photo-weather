@@ -30,6 +30,13 @@ export const CLOUD_COLOURS: Record<'day' | 'night', Record<CloudLayer, { swatch:
 
 export const LAYER_LABEL: Record<CloudLayer, string> = { low: 'Low', mid: 'Mid', high: 'High' };
 
+/**
+ * Height each layer covers, shown under its button (Neil, 2026-12-09: helps judge whether building
+ * tops are affected). These are the bands the weather data itself uses (Open-Meteo: low cloud and
+ * fog up to 3 km, mid 3 to 8 km, high above 8 km).
+ */
+export const LAYER_HEIGHT: Record<CloudLayer, string> = { low: 'Ground to 3 km', mid: '3 to 8 km', high: 'Above 8 km' };
+
 export type LayersOn = Record<CloudLayer, boolean>;
 
 /** Three key buttons: each switches its layer on or off (approved mock-up). */
@@ -41,24 +48,28 @@ export function CloudKeys({ on, onToggle }: { on: LayersOn; onToggle: (layer: Cl
       {CLOUD_LAYERS.map((id) => {
         const active = on[id];
         return (
-          <Pressable
-            key={id}
-            onPress={() => onToggle(id)}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: active }}
-            accessibilityLabel={`${LAYER_LABEL[id]} cloud`}
-            style={[
-              styles.key,
-              {
-                borderColor: active ? colours[id].accent : t.border,
-                backgroundColor: active ? t.cardSolid : 'transparent',
-              },
-            ]}>
-            <View style={[styles.swatch, { backgroundColor: colours[id].swatch, opacity: active ? 1 : 0.35 }]} />
-            <T w="semibold" style={{ fontSize: 12, color: active ? t.text : t.muted }}>
-              {LAYER_LABEL[id]}
+          <View key={id} style={{ flex: 1, gap: 4 }}>
+            <Pressable
+              onPress={() => onToggle(id)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: active }}
+              accessibilityLabel={`${LAYER_LABEL[id]} cloud, ${LAYER_HEIGHT[id]}`}
+              style={[
+                styles.key,
+                {
+                  borderColor: active ? colours[id].accent : t.border,
+                  backgroundColor: active ? t.cardSolid : 'transparent',
+                },
+              ]}>
+              <View style={[styles.swatch, { backgroundColor: colours[id].swatch, opacity: active ? 1 : 0.35 }]} />
+              <T w="semibold" style={{ fontSize: 12, color: active ? t.text : t.muted }}>
+                {LAYER_LABEL[id]}
+              </T>
+            </Pressable>
+            <T muted style={{ fontSize: 11, textAlign: 'center' }}>
+              {LAYER_HEIGHT[id]}
             </T>
-          </Pressable>
+          </View>
         );
       })}
     </View>
@@ -216,7 +227,6 @@ function MapButton({ label, text, big, onPress }: { label: string; text: string;
 const styles = StyleSheet.create({
   keys: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingVertical: 10 },
   key: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

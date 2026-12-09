@@ -9,10 +9,15 @@ import { useSyncExternalStore } from 'react';
 import type { CalendarEvent } from '@/lib/bookings';
 import { AuthExpired, listCalendars, listEvents, type CalendarInfo } from '@/lib/calendar/google-api';
 import { googleAuthReady, googleConnect, googleDisconnect, googleToken } from '@/lib/calendar/google-auth';
+import { BrowserBlocked, fetchIcal, tidyIcalUrl } from '@/lib/ical';
 
 export interface CalendarState {
   loaded: boolean;
   connected: boolean;
+  /** How the calendar is connected: Google sign-in, or a private iCal link. */
+  source: 'google' | 'ical' | null;
+  /** The private iCal link (like a password: kept on this device only, never shown in full). */
+  icalUrl: string | null;
   email: string | null;
   calendars: CalendarInfo[];
   /** Ids of the calendars that hold shoots. */
@@ -31,6 +36,8 @@ const KEY = 'pw.calendar.v1';
 let state: CalendarState = {
   loaded: false,
   connected: false,
+  source: null,
+  icalUrl: null,
   email: null,
   calendars: [],
   selected: [],
@@ -47,8 +54,8 @@ function set(patch: Partial<CalendarState>, persist = true) {
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
   if (persist && !state.demo) {
-    const { connected, email, calendars, selected, filter, events, updatedAt } = state;
-    AsyncStorage.setItem(KEY, JSON.stringify({ connected, email, calendars, selected, filter, events, updatedAt })).catch(() => {});
+    const { connected, source, icalUrl, email, calendars, selected, filter, events, updatedAt } = state;
+    AsyncStorage.setItem(KEY, JSON.stringify({ connected, source, icalUrl, email, calendars, selected, filter, events, updatedAt })).catch(() => {});
   }
 }
 
@@ -58,7 +65,10 @@ async function load() {
   started = true;
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    if (raw && !state.demo) set({ ...(JSON.parse(raw) as Partial<CalendarState>), loaded: true }, false);
+    if (raw && !state.demo) {
+      const saved = JSON.parse(raw) as Partial<CalendarState>;
+      set({ ...saved, source: saved.source ?? (saved.connected ? 'google' : null), loaded: true }, false);
+    }
     else set({ loaded: true }, false);
   } catch {
     set({ loaded: true }, false);
@@ -93,6 +103,16 @@ async function fetchAll(token: string) {
 export async function refreshCalendar(interactive: boolean): Promise<void> {
   if (!state.connected || state.demo || state.busy) return;
   set({ busy: true }, false);
+  if (state.source === 'ical' && state.icalUrl) {
+    try {
+      await readIcal(state.icalUrl);
+    } catch (e) {
+      set({ note: icalProblem(e, true) });
+    } finally {
+      set({ busy: false }, false);
+    }
+    return;
+  }
   try {
     let token = await googleToken(interactive);
     if (!token) {
@@ -114,6 +134,52 @@ export async function refreshCalendar(interactive: boolean): Promise<void> {
   }
 }
 
+const BROWSER_NOTE =
+  "This browser isn't allowed to read calendar links: Google blocks other websites from reading them. Calendar links work in the phone app. The browser version will need a small relay server, which can come with weather alerts.";
+
+function icalProblem(e: unknown, keep: boolean): string {
+  if (e instanceof BrowserBlocked) return BROWSER_NOTE;
+  return `Couldn't read your calendar link (${(e as Error).message}).${keep ? ' Showing your last copy.' : ' Check you copied the whole secret address.'}`;
+}
+
+async function readIcal(url: string) {
+  const cal = await fetchIcal(url);
+  set({
+    calendars: [{ id: 'ical', name: cal.name ?? 'Calendar link', primary: true }],
+    selected: ['ical'],
+    events: cal.events,
+    updatedAt: Date.now(),
+    note: null,
+  });
+}
+
+/** Connects with a pasted private iCal link. Returns an error message, or null when it worked. */
+export async function connectIcal(raw: string): Promise<string | null> {
+  if (state.busy) return null;
+  const url = tidyIcalUrl(raw);
+  if (!url) return 'That doesn\'t look like a calendar link. It should start with https:// and end with .ics';
+  set({ busy: true, note: null }, false);
+  try {
+    const cal = await fetchIcal(url);
+    set({
+      connected: true,
+      source: 'ical',
+      icalUrl: url,
+      email: null,
+      calendars: [{ id: 'ical', name: cal.name ?? 'Calendar link', primary: true }],
+      selected: ['ical'],
+      events: cal.events,
+      updatedAt: Date.now(),
+      note: null,
+    });
+    return null;
+  } catch (e) {
+    return icalProblem(e, false);
+  } finally {
+    set({ busy: false }, false);
+  }
+}
+
 export async function connectCalendar(): Promise<void> {
   if (state.busy) return;
   set({ busy: true, note: null }, false);
@@ -123,7 +189,7 @@ export async function connectCalendar(): Promise<void> {
       set({ busy: false }, false);
       return;
     }
-    set({ connected: true, email: r.email, busy: false });
+    set({ connected: true, source: 'google', icalUrl: null, email: r.email, busy: false });
     await refreshCalendar(true);
   } catch (e) {
     set({ busy: false, note: `Couldn't connect Google Calendar (${(e as Error).message}).` }, false);
@@ -136,8 +202,8 @@ export async function disconnectCalendar(): Promise<void> {
     set({ demo: false, connected: false, events: [], calendars: [], selected: [] }, false);
     return;
   }
-  await googleDisconnect().catch(() => {});
-  set({ connected: false, email: null, calendars: [], selected: [], events: [], updatedAt: null, note: null });
+  if (state.source === 'google') await googleDisconnect().catch(() => {});
+  set({ connected: false, source: null, icalUrl: null, email: null, calendars: [], selected: [], events: [], updatedAt: null, note: null });
 }
 
 export async function setCalendarSelected(id: string, on: boolean): Promise<void> {
@@ -165,11 +231,10 @@ export function startDemo(now = Date.now()): void {
       loaded: true,
       demo: true,
       connected: true,
-      email: 'sample bookings',
-      calendars: [
-        { id: 'demo', name: 'Work', primary: true },
-        { id: 'demo-home', name: 'Family', primary: false },
-      ],
+      source: 'ical',
+      icalUrl: 'https://calendar.google.com/calendar/ical/sample/private-0000/basic.ics',
+      email: null,
+      calendars: [{ id: 'demo', name: 'Sample bookings', primary: true }],
       selected: ['demo'],
       filter: 'JOB:',
       events: [

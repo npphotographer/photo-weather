@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { TEMP_UNITS, WIND_UNITS } from '@/lib/units';
-import { GoogleCalendarRow } from '@/ui/calendar-connect';
+import { CalendarConnect } from '@/ui/calendar-connect';
 import { setCalendarFilter, setCalendarSelected, useCalendar } from '@/ui/calendar-store';
 import { BellIcon, CalendarIcon, CheckIcon, ChevronIcon, MapIcon, MoonIcon, SunIcon, ThermometerIcon, WindIcon } from '@/ui/icons';
 import { T } from '@/ui/text';
@@ -80,13 +80,13 @@ export default function SettingsScreen() {
 
       <Head>My bookings</Head>
       <Card>
-        <GoogleCalendarRow />
+        <CalendarConnect />
         {cal.connected && <CalendarChoices />}
         <Line />
         <View style={styles.row}>
           <CalendarIcon size={24} color={t.muted} />
           <T muted style={{ flex: 1, fontSize: 12, lineHeight: 17 }}>
-            Outlook, your phone calendar and iCal links are coming in a later update.
+            Outlook and iCloud calendars can be added by link too. Reading your phone's own calendar comes in a later update.
           </T>
         </View>
         <Line />
@@ -132,14 +132,16 @@ function CalendarChoices() {
   return (
     <View style={{ gap: 4, paddingLeft: 40 }}>
       <T muted style={{ fontSize: 12, lineHeight: 17 }}>
-        Tick the calendars that hold your shoots. Events with a location become bookings, named by their title.
+        {cal.source === 'google'
+          ? 'Tick the calendars that hold your shoots. Events with a location become bookings, named by their title.'
+          : 'Events with a location become bookings, named by their title.'}
       </T>
-      {cal.calendars.length === 0 && (
+      {cal.source === 'google' && cal.calendars.length === 0 && (
         <T muted style={{ fontSize: 12, paddingVertical: 6 }}>
           {cal.busy ? 'Reading your calendars…' : 'No calendars found yet. Open My bookings and tap Refresh.'}
         </T>
       )}
-      {cal.calendars.map((c) => {
+      {cal.source === 'google' && cal.calendars.map((c) => {
         const on = cal.selected.includes(c.id);
         return (
           <Pressable

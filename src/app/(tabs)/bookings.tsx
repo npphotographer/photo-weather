@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { toBookings, type Booking } from '@/lib/bookings';
 import { formatDay, formatTime } from '@/lib/time';
-import { GoogleCalendarRow } from '@/ui/calendar-connect';
+import { CalendarConnect } from '@/ui/calendar-connect';
 import { refreshCalendar, startDemo, useCalendar } from '@/ui/calendar-store';
 import { Badge, HourDetail } from '@/ui/forecast-view';
 import { BellIcon, CalendarIcon, ChevronIcon, ClockIcon, PinIcon } from '@/ui/icons';
@@ -69,7 +69,7 @@ export default function BookingsScreen() {
       </View>
 
       <View style={[styles.card, { backgroundColor: t.card }]}>
-        <GoogleCalendarRow />
+        <CalendarConnect />
         {cal.connected && (
           <View style={[styles.updatedRow, { borderTopColor: t.border }]}>
             <T muted style={{ fontSize: 12, flex: 1 }}>
@@ -139,7 +139,7 @@ export default function BookingsScreen() {
             No bookings yet
           </T>
           <T muted style={{ fontSize: 13, lineHeight: 18, textAlign: 'center' }}>
-            Connect Google Calendar to see your shoots here with a forecast score for each. The app only reads your calendar, and never changes it.
+            Connect your calendar above to see your shoots here with a forecast score for each. The app only reads your calendar, and never changes it.
           </T>
         </View>
       )}
@@ -150,7 +150,7 @@ export default function BookingsScreen() {
 const localTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 function hint(filter: string, calendars: number): string {
-  const where = `${calendars === 1 ? 'your ticked calendar' : `your ${calendars} ticked calendars`}`;
+  const where = calendars === 1 ? 'your calendar' : `your ${calendars} ticked calendars`;
   const titles = filter.trim() ? `, titled "${filter.trim()} Client name"` : '';
   return `Shoots are events in ${where} that have a location${titles}. Change this in Settings. Tap a shoot to see the weather at its start time.`;
 }

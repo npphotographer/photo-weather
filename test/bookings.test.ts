@@ -100,3 +100,66 @@ test('booking score: the hour the shoot starts, all-day = best light, too far ah
   assert.equal(later.status, 'later');
   if (later.status === 'later') assert.equal(new Date(later.from).toISOString().slice(0, 10), '2026-12-22');
 });
+
+import { parseIcs, tidyIcalUrl } from '../src/lib/ical';
+
+test('iCal link: webcal and spaces tidied, junk refused', () => {
+  assert.equal(tidyIcalUrl(' webcal://calendar.google.com/calendar/ical/x/basic.ics '), 'https://calendar.google.com/calendar/ical/x/basic.ics');
+  assert.equal(tidyIcalUrl('hello'), null);
+});
+
+test('iCal: timed (UTC and zoned), all-day, folded lines, escapes, cancelled, alarms', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'X-WR-CALNAME:Work',
+    'X-WR-TIMEZONE:Europe/London',
+    'BEGIN:VEVENT',
+    'UID:a',
+    'DTSTART:20261210T090000Z',
+    'SUMMARY:JOB: Smith',
+    'LOCATION:Wapping Wharf\\, Bristol BS1 5LL',
+    'BEGIN:VALARM',
+    'SUMMARY:Reminder',
+    'END:VALARM',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:b',
+    'DTSTART;TZID=Europe/London:20260701T093000',
+    'SUMMARY:JOB: Summer',
+    'LOCATION:Bath',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:c',
+    'DTSTART;VALUE=DATE:20261212',
+    'SUMMARY:JOB: All day with a very long name that Google folds on',
+    '  to the next line',
+    'LOCATION:Wells',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:d',
+    'STATUS:CANCELLED',
+    'DTSTART:20261211T090000Z',
+    'SUMMARY:JOB: Gone',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:e',
+    'DTSTART:20261210T120000',
+    'SUMMARY:Floating',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const cal = parseIcs(ics, 'ical', { from: Date.UTC(2026, 0, 1), to: Date.UTC(2027, 0, 1) });
+  assert.equal(cal.name, 'Work');
+  const by = Object.fromEntries(cal.events.map((e) => [e.id, e]));
+  assert.equal(by.a.start, Date.UTC(2026, 11, 10, 9));
+  assert.equal(by.a.location, 'Wapping Wharf, Bristol BS1 5LL');
+  assert.equal(by.a.title, 'JOB: Smith');
+  // 09:30 British Summer Time = 08:30 UTC.
+  assert.equal(by.b.start, Date.UTC(2026, 6, 1, 8, 30));
+  assert.equal(by.c.date, '2026-12-12');
+  assert.equal(by.c.title, 'JOB: All day with a very long name that Google folds on to the next line');
+  assert.equal(by.d, undefined);
+  assert.equal(by.e.start, Date.UTC(2026, 11, 10, 12));
+  // Outside the window: left out.
+  assert.equal(parseIcs(ics, 'ical', { from: Date.UTC(2026, 11, 11), to: Date.UTC(2027, 0, 1) }).events.length, 1);
+});

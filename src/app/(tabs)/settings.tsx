@@ -7,7 +7,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { TEMP_UNITS, WIND_UNITS } from '@/lib/units';
 import { BellIcon, CalendarIcon, ChevronIcon, MapIcon, MoonIcon, SunIcon, ThermometerIcon, WindIcon } from '@/ui/icons';
 import { T } from '@/ui/text';
-import { useSetNight, useTheme, type Theme } from '@/ui/theme';
+import { useSetNight, useTheme, type Theme, PAGE_MAX_WIDTH } from '@/ui/theme';
 import { useUnits } from '@/ui/units';
 import { NavMenuButton } from '@/ui/nav-menu';
 
@@ -200,7 +200,7 @@ function MapPreview({ t }: { t: Theme }) {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingBottom: 32, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  page: { paddingBottom: 32, maxWidth: PAGE_MAX_WIDTH, width: '100%', alignSelf: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 16, paddingBottom: 10, minHeight: 44 },
   head: { fontSize: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 },
   card: { marginHorizontal: 16, marginBottom: 8, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 14, gap: 6 },

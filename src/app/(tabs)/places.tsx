@@ -12,7 +12,7 @@ import { PlusIcon } from '@/ui/icons';
 import { NavMenuButton } from '@/ui/nav-menu';
 import { PlaceList } from '@/ui/place-list';
 import { T } from '@/ui/text';
-import { useTheme } from '@/ui/theme';
+import { useTheme, PAGE_MAX_WIDTH } from '@/ui/theme';
 
 /** My places: a simple list of names, in the user's own order (approved mock-up 2026-12-08). */
 export default function PlacesScreen() {
@@ -111,7 +111,7 @@ export default function PlacesScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingBottom: 32, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  page: { paddingHorizontal: 16, paddingBottom: 32, gap: 10, maxWidth: PAGE_MAX_WIDTH, width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 4 },
   pill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   add: { minHeight: 48, borderRadius: 14, borderWidth: 2, borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },

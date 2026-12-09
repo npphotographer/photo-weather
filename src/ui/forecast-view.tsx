@@ -35,7 +35,7 @@ import {
   WindIcon,
 } from '@/ui/icons';
 import { T } from '@/ui/text';
-import { bandColours, C, droneColours, useTheme, useThemeToggle, type Theme } from '@/ui/theme';
+import { bandColours, C, droneColours, useTheme, useThemeToggle, type Theme, PAGE_MAX_WIDTH } from '@/ui/theme';
 import { useUnits } from '@/ui/units';
 import type { Forecast, SavedLocation } from '@/lib/types';
 import { formatTemp } from '@/lib/units';
@@ -413,7 +413,7 @@ function HourDetail({ h, day, tz }: { h: HourScore; day: ForecastDay; tz: string
 }
 
 const styles = StyleSheet.create({
-  page: { paddingBottom: 24, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  page: { paddingBottom: 24, maxWidth: PAGE_MAX_WIDTH, width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 20, paddingBottom: 20 },
   themeButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   note: { marginHorizontal: 16, marginBottom: 8, padding: 12 },

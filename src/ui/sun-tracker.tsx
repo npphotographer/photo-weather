@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Linking, PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { arcPieces, circlePath, HORIZON, onCircle, STEP, type PathPoint, type SunDay } from '@/lib/sun-path';
@@ -70,78 +70,97 @@ export function SunPathMap({
   const paths = (runs: PathPoint[][]) => runs.map((p) => circlePath(p, r, cx, cy));
 
   return (
-    <View
-      onLayout={onLayout}
-      style={{
-        width: '100%',
-        aspectRatio: 1,
-        overflow: 'hidden',
-        backgroundColor: t.dark ? '#2a3545' : '#eceae4',
-      }}
-      accessibilityLabel={`Street map with the sun's path for the day. Sun ${up ? 'to the ' + compassWord(sun.azimuth) : 'below the horizon'}.`}>
-      {s > 0 && <SunMap dark={t.dark} latitude={latitude} longitude={longitude} zoom={START_ZOOM} onMove={setCam} control={control} />}
-      {s > 0 && (
-        <Svg width={s} height={s} style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Circle cx={cx} cy={cy} r={r} fill="none" stroke={ink} strokeOpacity={0.25} strokeDasharray="3 5" />
-          <SvgText x={cx} y={cy - r - 6} textAnchor="middle" fontSize={11} fontFamily={FONT.semibold} fill={ink}>
-            N
-          </SvgText>
-          {rise && <Line x1={cx} y1={cy} x2={rise.x} y2={rise.y} stroke={SUN_COLOURS.sunrise} strokeWidth={2.5} strokeDasharray="6 4" />}
-          {set && <Line x1={cx} y1={cy} x2={set.x} y2={set.y} stroke={SUN_COLOURS.sunset} strokeWidth={2.5} strokeDasharray="6 4" />}
-          {paths(pieces.blue).map((d, i) => (
-            <Path key={`b${i}`} d={d} fill="none" stroke={SUN_COLOURS.blue} strokeWidth={7} strokeLinecap="round" />
-          ))}
-          {paths(pieces.up).map((d, i) => (
-            <Path key={`u${i}`} d={d} fill="none" stroke={SUN_COLOURS.arc} strokeWidth={5} strokeLinecap="round" />
-          ))}
-          {paths(pieces.golden).map((d, i) => (
-            <Path key={`g${i}`} d={d} fill="none" stroke={SUN_COLOURS.golden} strokeWidth={7} strokeLinecap="round" />
-          ))}
-          {up && <Line x1={cx} y1={cy} x2={now.x} y2={now.y} stroke={ink} strokeWidth={2.5} />}
-          {up && <Circle cx={now.x} cy={now.y} r={10} fill={SUN_COLOURS.arc} stroke={ink} strokeWidth={2} />}
-          {day.apex.altitude > HORIZON &&
-            // Drawn twice: a soft halo first so the number reads over any street.
-            [t.dark ? '#1e2023' : '#ffffff', ink].map((colour, i) => (
-              <SvgText
-                key={i}
-                x={apex.x}
-                y={apex.y + 5}
-                textAnchor="middle"
-                fontSize={13}
-                fontFamily={FONT.bold}
-                fill={colour}
-                stroke={i ? undefined : colour}
-                strokeWidth={i ? 0 : 3}>
-                {`${Math.round(day.apex.altitude)}°`}
-              </SvgText>
+    <>
+      <View
+        onLayout={onLayout}
+        style={{
+          width: '100%',
+          aspectRatio: 1,
+          overflow: 'hidden',
+          backgroundColor: t.dark ? '#2a3545' : '#eceae4',
+        }}
+        accessibilityLabel={`Street map with the sun's path for the day. Sun ${up ? 'to the ' + compassWord(sun.azimuth) : 'below the horizon'}.`}>
+        {s > 0 && <SunMap dark={t.dark} latitude={latitude} longitude={longitude} zoom={START_ZOOM} onMove={setCam} control={control} />}
+        {s > 0 && (
+          <Svg width={s} height={s} style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Circle cx={cx} cy={cy} r={r} fill="none" stroke={ink} strokeOpacity={0.25} strokeDasharray="3 5" />
+            <SvgText x={cx} y={cy - r - 6} textAnchor="middle" fontSize={11} fontFamily={FONT.semibold} fill={ink}>
+              N
+            </SvgText>
+            {rise && <Line x1={cx} y1={cy} x2={rise.x} y2={rise.y} stroke={SUN_COLOURS.sunrise} strokeWidth={2.5} strokeDasharray="6 4" />}
+            {set && <Line x1={cx} y1={cy} x2={set.x} y2={set.y} stroke={SUN_COLOURS.sunset} strokeWidth={2.5} strokeDasharray="6 4" />}
+            {paths(pieces.blue).map((d, i) => (
+              <Path key={`b${i}`} d={d} fill="none" stroke={SUN_COLOURS.blue} strokeWidth={7} strokeLinecap="round" />
             ))}
-          <Circle cx={cx} cy={cy} r={7} fill={SUN_COLOURS.here} stroke="#ffffff" strokeWidth={3} />
-        </Svg>
-      )}
-      {overlay && s > 0 && (
-        <View
-          style={[
-            styles.overlay,
-            {
-              width: Math.min(220, Math.max(150, s * 0.4)),
-              backgroundColor: t.dark ? 'rgba(20,21,24,0.85)' : 'rgba(255,255,255,0.88)',
-              borderColor: t.border,
-            },
-          ]}>
-          {overlay}
+            {paths(pieces.up).map((d, i) => (
+              <Path key={`u${i}`} d={d} fill="none" stroke={SUN_COLOURS.arc} strokeWidth={5} strokeLinecap="round" />
+            ))}
+            {paths(pieces.golden).map((d, i) => (
+              <Path key={`g${i}`} d={d} fill="none" stroke={SUN_COLOURS.golden} strokeWidth={7} strokeLinecap="round" />
+            ))}
+            {up && <Line x1={cx} y1={cy} x2={now.x} y2={now.y} stroke={ink} strokeWidth={2.5} />}
+            {up && <Circle cx={now.x} cy={now.y} r={10} fill={SUN_COLOURS.arc} stroke={ink} strokeWidth={2} />}
+            {day.apex.altitude > HORIZON &&
+              // Drawn twice: a soft halo first so the number reads over any street.
+              [t.dark ? '#1e2023' : '#ffffff', ink].map((colour, i) => (
+                <SvgText
+                  key={i}
+                  x={apex.x}
+                  y={apex.y + 5}
+                  textAnchor="middle"
+                  fontSize={13}
+                  fontFamily={FONT.bold}
+                  fill={colour}
+                  stroke={i ? undefined : colour}
+                  strokeWidth={i ? 0 : 3}>
+                  {`${Math.round(day.apex.altitude)}°`}
+                </SvgText>
+              ))}
+            <Circle cx={cx} cy={cy} r={7} fill={SUN_COLOURS.here} stroke="#ffffff" strokeWidth={3} />
+          </Svg>
+        )}
+        {overlay && s > 0 && (
+          <View
+            style={[
+              styles.overlay,
+              {
+                width: Math.min(220, Math.max(150, s * 0.4)),
+                backgroundColor: t.dark ? 'rgba(20,21,24,0.85)' : 'rgba(255,255,255,0.88)',
+                borderColor: t.border,
+              },
+            ]}>
+            {overlay}
+          </View>
+        )}
+        <View style={styles.zoom}>
+          {away && <RecentreButton onPress={() => control.current?.recentre()} />}
+          <ZoomButton label="Zoom in" sign="+" onPress={() => control.current?.zoomBy(1)} />
+          <ZoomButton label="Zoom out" sign="−" onPress={() => control.current?.zoomBy(-1)} />
         </View>
-      )}
-      <View style={styles.zoom}>
-        {away && <RecentreButton onPress={() => control.current?.recentre()} />}
-        <ZoomButton label="Zoom in" sign="+" onPress={() => control.current?.zoomBy(1)} />
-        <ZoomButton label="Zoom out" sign="−" onPress={() => control.current?.zoomBy(-1)} />
       </View>
-    </View>
+      <MapCredit />
+    </>
   );
 }
 
 function compassWord(bearing: number): string {
   return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(bearing / 45) % 8];
+}
+
+/** OpenFreeMap / OpenMapTiles / OpenStreetMap credit, as a line under the map so it never hides the buttons (Neil, 2026-12-09). */
+function MapCredit() {
+  const t = useTheme();
+  const link = (label: string, url: string) => (
+    <T muted style={{ fontSize: 11, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(url)}>
+      {label}
+    </T>
+  );
+  return (
+    <T muted style={[styles.credit, { borderTopColor: t.border }]}>
+      {link('OpenFreeMap', 'https://openfreemap.org/')} {link('© OpenMapTiles', 'https://www.openmaptiles.org/')} Data from{' '}
+      {link('OpenStreetMap', 'https://www.openstreetmap.org/copyright')}
+    </T>
+  );
 }
 
 function RecentreButton({ onPress }: { onPress: () => void }) {
@@ -380,6 +399,7 @@ export function HeightGraph({ day, time, tz, compact }: { day: SunDay; time: num
 }
 
 const styles = StyleSheet.create({
+  credit: { fontSize: 11, textAlign: 'right', paddingHorizontal: 14, paddingVertical: 6, borderTopWidth: 1 },
   zoom: { position: 'absolute', right: 8, bottom: 8, gap: 6 },
   overlay: {
     position: 'absolute',

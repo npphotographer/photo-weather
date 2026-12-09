@@ -28,7 +28,8 @@ export function SunMap({ dark, latitude, longitude, zoom, onMove, control }: Sun
       maxZoom: 19,
       dragRotate: false,
       pitchWithRotate: false,
-      attributionControl: { compact: true },
+      // The credit is shown as a line under the map instead, clear of the buttons (Neil, 2026-12-09).
+      attributionControl: false,
     });
     m.touchZoomRotate.disableRotation();
     m.keyboard.disableRotation();

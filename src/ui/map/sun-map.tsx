@@ -34,8 +34,8 @@ export function SunMap({ dark, latitude, longitude, zoom, onMove, control }: Sun
     <Map
       style={{ flex: 1 }}
       mapStyle={mapStyleUrl(dark)}
-      attribution
-      attributionPosition={{ bottom: 6, left: 6 }}
+      // The credit is a line of text under the map, so it can always be seen (Neil, 2026-12-09).
+      attribution={false}
       logo={false}
       touchRotate={false}
       touchPitch={false}

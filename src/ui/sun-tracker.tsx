@@ -6,8 +6,12 @@ import { arcPieces, circlePath, HORIZON, onCircle, STEP, type PathPoint, type Su
 import { sunPosition } from '@/lib/sun';
 import { formatTime } from '@/lib/time';
 import { SunMap } from '@/ui/map/sun-map';
+import { offsetFromCentre, type MapCamera, type SunMapControl } from '@/ui/map/styles';
 import { FONT, T } from '@/ui/text';
 import { C, useTheme } from '@/ui/theme';
+
+/** Street level: the map opens here. */
+const START_ZOOM = 15;
 
 /** Colours from the approved Sun tracker mock-up (2026-12-08). */
 export const SUN_COLOURS = {
@@ -42,23 +46,28 @@ export function SunPathMap({
 }) {
   const t = useTheme();
   const [size, setSize] = useState(0);
-  const [zoom, setZoom] = useState(15);
+  const control = useRef<SunMapControl | null>(null);
+  const [cam, setCam] = useState<MapCamera>({ latitude, longitude, zoom: START_ZOOM });
   const onLayout = (e: LayoutChangeEvent) => setSize(e.nativeEvent.layout.width);
 
   const s = size;
-  const c = s / 2;
+  // The sun's path is drawn round the place, wherever the map has been moved to (Neil, 2026-12-09).
+  const off = offsetFromCentre({ latitude, longitude }, cam);
+  const cx = s / 2 + off.dx;
+  const cy = s / 2 + off.dy;
+  const away = Math.hypot(off.dx, off.dy) > 4;
   const r = s * 0.39;
   const pieces = useMemo(() => arcPieces(day.points), [day]);
   const sun = sunPosition(time, latitude, longitude);
   const up = sun.altitude > HORIZON;
   const ink = t.dark ? '#eef0f2' : '#1c2430';
-  const end = (bearing: number | null) => (bearing === null ? null : onCircle(bearing, r + 12, c, c));
+  const end = (bearing: number | null) => (bearing === null ? null : onCircle(bearing, r + 12, cx, cy));
   const rise = end(day.riseBearing);
   const set = end(day.setBearing);
-  const now = onCircle(sun.azimuth, r, c, c);
+  const now = onCircle(sun.azimuth, r, cx, cy);
   // Outside the arc, clear of the sun's own marker when it's at its highest.
-  const apex = onCircle(day.apex.azimuth, r + 27, c, c);
-  const paths = (runs: PathPoint[][]) => runs.map((p) => circlePath(p, r, c, c));
+  const apex = onCircle(day.apex.azimuth, r + 27, cx, cy);
+  const paths = (runs: PathPoint[][]) => runs.map((p) => circlePath(p, r, cx, cy));
 
   return (
     <View
@@ -66,18 +75,19 @@ export function SunPathMap({
       style={{
         width: '100%',
         aspectRatio: 1,
+        overflow: 'hidden',
         backgroundColor: t.dark ? '#2a3545' : '#eceae4',
       }}
       accessibilityLabel={`Street map with the sun's path for the day. Sun ${up ? 'to the ' + compassWord(sun.azimuth) : 'below the horizon'}.`}>
-      {s > 0 && <SunMap dark={t.dark} latitude={latitude} longitude={longitude} zoom={zoom} />}
+      {s > 0 && <SunMap dark={t.dark} latitude={latitude} longitude={longitude} zoom={START_ZOOM} onMove={setCam} control={control} />}
       {s > 0 && (
         <Svg width={s} height={s} style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Circle cx={c} cy={c} r={r} fill="none" stroke={ink} strokeOpacity={0.25} strokeDasharray="3 5" />
-          <SvgText x={c} y={c - r - 6} textAnchor="middle" fontSize={11} fontFamily={FONT.semibold} fill={ink}>
+          <Circle cx={cx} cy={cy} r={r} fill="none" stroke={ink} strokeOpacity={0.25} strokeDasharray="3 5" />
+          <SvgText x={cx} y={cy - r - 6} textAnchor="middle" fontSize={11} fontFamily={FONT.semibold} fill={ink}>
             N
           </SvgText>
-          {rise && <Line x1={c} y1={c} x2={rise.x} y2={rise.y} stroke={SUN_COLOURS.sunrise} strokeWidth={2.5} strokeDasharray="6 4" />}
-          {set && <Line x1={c} y1={c} x2={set.x} y2={set.y} stroke={SUN_COLOURS.sunset} strokeWidth={2.5} strokeDasharray="6 4" />}
+          {rise && <Line x1={cx} y1={cy} x2={rise.x} y2={rise.y} stroke={SUN_COLOURS.sunrise} strokeWidth={2.5} strokeDasharray="6 4" />}
+          {set && <Line x1={cx} y1={cy} x2={set.x} y2={set.y} stroke={SUN_COLOURS.sunset} strokeWidth={2.5} strokeDasharray="6 4" />}
           {paths(pieces.blue).map((d, i) => (
             <Path key={`b${i}`} d={d} fill="none" stroke={SUN_COLOURS.blue} strokeWidth={7} strokeLinecap="round" />
           ))}
@@ -87,7 +97,7 @@ export function SunPathMap({
           {paths(pieces.golden).map((d, i) => (
             <Path key={`g${i}`} d={d} fill="none" stroke={SUN_COLOURS.golden} strokeWidth={7} strokeLinecap="round" />
           ))}
-          {up && <Line x1={c} y1={c} x2={now.x} y2={now.y} stroke={ink} strokeWidth={2.5} />}
+          {up && <Line x1={cx} y1={cy} x2={now.x} y2={now.y} stroke={ink} strokeWidth={2.5} />}
           {up && <Circle cx={now.x} cy={now.y} r={10} fill={SUN_COLOURS.arc} stroke={ink} strokeWidth={2} />}
           {day.apex.altitude > HORIZON &&
             // Drawn twice: a soft halo first so the number reads over any street.
@@ -105,7 +115,7 @@ export function SunPathMap({
                 {`${Math.round(day.apex.altitude)}°`}
               </SvgText>
             ))}
-          <Circle cx={c} cy={c} r={7} fill={SUN_COLOURS.here} stroke="#ffffff" strokeWidth={3} />
+          <Circle cx={cx} cy={cy} r={7} fill={SUN_COLOURS.here} stroke="#ffffff" strokeWidth={3} />
         </Svg>
       )}
       {overlay && s > 0 && (
@@ -122,8 +132,9 @@ export function SunPathMap({
         </View>
       )}
       <View style={styles.zoom}>
-        <ZoomButton label="Zoom in" sign="+" onPress={() => setZoom((z) => Math.min(18, z + 1))} />
-        <ZoomButton label="Zoom out" sign="−" onPress={() => setZoom((z) => Math.max(10, z - 1))} />
+        {away && <RecentreButton onPress={() => control.current?.recentre()} />}
+        <ZoomButton label="Zoom in" sign="+" onPress={() => control.current?.zoomBy(1)} />
+        <ZoomButton label="Zoom out" sign="−" onPress={() => control.current?.zoomBy(-1)} />
       </View>
     </View>
   );
@@ -131,6 +142,23 @@ export function SunPathMap({
 
 function compassWord(bearing: number): string {
   return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(bearing / 45) % 8];
+}
+
+function RecentreButton({ onPress }: { onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Back to the place"
+      style={[styles.zoomButton, { backgroundColor: t.cardSolid, borderColor: t.border }]}>
+      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={t.text} strokeWidth={2} strokeLinecap="round">
+        <Circle cx={12} cy={12} r={6} />
+        <Circle cx={12} cy={12} r={1.5} fill={t.text} />
+        <Path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+      </Svg>
+    </Pressable>
+  );
 }
 
 function ZoomButton({ label, sign, onPress }: { label: string; sign: string; onPress: () => void }) {

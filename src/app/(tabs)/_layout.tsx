@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { USE_MENU } from '@/ui/nav-menu';
 import { FONT } from '@/ui/text';
 import { useTheme } from '@/ui/theme';
 
@@ -22,6 +23,8 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontFamily: FONT.semibold, fontSize: 13 },
         tabBarStyle: { backgroundColor: t.cardSolid, borderTopColor: t.border, height: 56 + bottom, paddingTop: 6, paddingBottom: bottom + 6 },
         sceneStyle: { backgroundColor: t.bg },
+        // Phone app: screens are switched from the top-right menu instead (Neil, 2026-12-09).
+        ...(USE_MENU ? { tabBarStyle: { display: 'none' } } : {}),
       }}>
       <Tabs.Screen name="index" options={{ title: 'Forecast' }} />
       <Tabs.Screen name="places" options={{ title: 'My places' }} />

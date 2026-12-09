@@ -40,6 +40,7 @@ import { useUnits } from '@/ui/units';
 import type { Forecast, SavedLocation } from '@/lib/types';
 import { formatTemp } from '@/lib/units';
 import { BackIcon } from '@/ui/icons';
+import { NavMenuButton } from '@/ui/nav-menu';
 
 const HOUR = 3600_000;
 
@@ -159,6 +160,9 @@ function Header({ name, kind }: { name: string; kind: 'here' | 'saved' }) {
         style={[styles.themeButton, { borderColor: t.border, backgroundColor: t.card }]}>
         {t.dark ? <SunIcon size={20} color={t.text} /> : <MoonIcon size={20} color={t.text} />}
       </Pressable>
+      <View style={{ marginLeft: 8 }}>
+        <NavMenuButton />
+      </View>
     </View>
   );
 }

@@ -9,6 +9,7 @@ import { loadLocations, newId, removeLocation, saveLocations } from '@/lib/stora
 import type { SavedLocation } from '@/lib/types';
 import { AddPlacePanel } from '@/ui/add-place';
 import { PlusIcon } from '@/ui/icons';
+import { NavMenuButton } from '@/ui/nav-menu';
 import { PlaceList } from '@/ui/place-list';
 import { T } from '@/ui/text';
 import { useTheme } from '@/ui/theme';
@@ -50,7 +51,8 @@ export default function PlacesScreen() {
         <T w="bold" style={{ fontSize: 24 }} accessibilityRole="header">
           My places
         </T>
-        {!!places?.length && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {!!places?.length && (
           <Pressable
             onPress={() => {
               setEditing(!editing);
@@ -63,6 +65,8 @@ export default function PlacesScreen() {
             </T>
           </Pressable>
         )}
+        <NavMenuButton />
+        </View>
       </View>
 
       {!editing && (

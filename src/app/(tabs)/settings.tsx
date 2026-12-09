@@ -9,6 +9,7 @@ import { BellIcon, CalendarIcon, ChevronIcon, MapIcon, MoonIcon, SunIcon, Thermo
 import { T } from '@/ui/text';
 import { useSetNight, useTheme, type Theme } from '@/ui/theme';
 import { useUnits } from '@/ui/units';
+import { NavMenuButton } from '@/ui/nav-menu';
 
 /** Settings (approved mock-up 2026-12-08). Calendars and alerts arrive in later stages. */
 export default function SettingsScreen() {
@@ -20,9 +21,12 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[styles.page, { paddingTop: insets.top + 20 }]}>
-      <T w="bold" style={styles.title} accessibilityRole="header">
-        Settings
-      </T>
+      <View style={styles.titleRow}>
+        <T w="bold" style={{ fontSize: 24 }} accessibilityRole="header">
+          Settings
+        </T>
+        <NavMenuButton />
+      </View>
 
       <Head>Appearance</Head>
       <Card>
@@ -197,7 +201,7 @@ function MapPreview({ t }: { t: Theme }) {
 
 const styles = StyleSheet.create({
   page: { paddingBottom: 32, maxWidth: 560, width: '100%', alignSelf: 'center' },
-  title: { fontSize: 24, paddingHorizontal: 20, paddingBottom: 10 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 16, paddingBottom: 10, minHeight: 44 },
   head: { fontSize: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 },
   card: { marginHorizontal: 16, marginBottom: 8, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 14, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },

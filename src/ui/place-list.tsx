@@ -4,7 +4,7 @@ import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'r
 
 import type { SavedLocation } from '@/lib/types';
 
-import { ChevronIcon, GripIcon, PinIcon } from './icons';
+import { ChevronIcon, GripIcon, HeartIcon, PinIcon } from './icons';
 import { T } from './text';
 import { useTheme } from './theme';
 
@@ -17,12 +17,14 @@ interface Props {
   editing: boolean;
   onMove: (from: number, to: number) => void;
   onRemove: (id: string) => void;
+  /** The heart: favourite or not (up to three, kept at the top). */
+  onFavourite: (id: string) => void;
   /** Called while a row is being dragged, so the page can stop scrolling. */
   onDragging: (dragging: boolean) => void;
 }
 
 /** My places: names only. Tap to open; in Edit mode drag the handle to reorder, or Remove. */
-export function PlaceList({ places, editing, onMove, onRemove, onDragging }: Props) {
+export function PlaceList({ places, editing, onMove, onRemove, onFavourite, onDragging }: Props) {
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const dy = useRef(new Animated.Value(0)).current;
 
@@ -58,6 +60,7 @@ export function PlaceList({ places, editing, onMove, onRemove, onDragging }: Pro
           }}
           onMove={onMove}
           onRemove={() => onRemove(p.id)}
+          onFavourite={() => onFavourite(p.id)}
         />
       ))}
     </View>
@@ -77,10 +80,11 @@ interface RowProps {
   onDragEnd: (to: number) => void;
   onMove: (from: number, to: number) => void;
   onRemove: () => void;
+  onFavourite: () => void;
 }
 
 function Row(props: RowProps) {
-  const { place, index, count, editing, dragging, dy, offset, onMove, onRemove } = props;
+  const { place, index, count, editing, dragging, dy, offset, onMove, onRemove, onFavourite } = props;
   const t = useTheme();
   const latest = useRef(props);
   latest.current = props;
@@ -136,6 +140,15 @@ function Row(props: RowProps) {
           <T w="semibold" style={styles.name} numberOfLines={1}>
             {place.name}
           </T>
+          <Pressable
+            onPress={onFavourite}
+            hitSlop={6}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: !!place.favourite }}
+            accessibilityLabel={`Favourite ${place.name}`}
+            style={styles.heart}>
+            <HeartIcon size={22} color={t.muted} filled={place.favourite} />
+          </Pressable>
           <ChevronIcon size={16} color={t.muted} />
         </Pressable>
       </Animated.View>
@@ -180,5 +193,6 @@ const styles = StyleSheet.create({
   inner: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12 },
   name: { flex: 1, fontSize: 15 },
   grip: { width: 36, height: ROW, alignItems: 'center', justifyContent: 'center', marginLeft: -6, userSelect: 'none' },
+  heart: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: -4 },
   remove: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: '#c8352e', alignItems: 'center', justifyContent: 'center' },
 });

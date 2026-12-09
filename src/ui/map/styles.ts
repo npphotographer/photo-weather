@@ -41,6 +41,21 @@ export interface SunMapProps {
   /** Called as the map moves (drag, pinch, buttons), so the sun's path can follow the place. */
   onMove: (camera: MapCamera) => void;
   control: { current: SunMapControl | null };
+  /**
+   * Phone only: the sun's path, drawn by the map itself so it moves with the streets (the
+   * browser draws it on top instead).
+   */
+  path?: SunMapPath;
+}
+
+export interface SunMapPath {
+  day: import('@/lib/sun-path').SunDay;
+  time: number;
+  /** Map width in px: the circle is 39% of it. */
+  size: number;
+  ink: string;
+  halo: string;
+  colours: { arc: string; golden: string; blue: string; sunrise: string; sunset: string; here: string };
 }
 
 /**

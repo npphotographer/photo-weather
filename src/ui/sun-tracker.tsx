@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, PanResponder, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
@@ -7,8 +7,13 @@ import { sunPosition } from '@/lib/sun';
 import { formatTime } from '@/lib/time';
 import { SunMap } from '@/ui/map/sun-map';
 import { offsetFromCentre, type MapCamera, type SunMapControl } from '@/ui/map/styles';
+import { useMapTouch } from '@/ui/page';
+import { WEB_LAYOUT } from '@/ui/platform';
 import { FONT, T } from '@/ui/text';
 import { C, useTheme } from '@/ui/theme';
+
+/** Phone: the map draws the sun's path itself, so it moves smoothly with a drag (see sun-map.tsx). */
+const NATIVE_DRAW = Platform.OS !== 'web';
 
 /** Street level: the map opens here. */
 const START_ZOOM = 15;
@@ -36,6 +41,7 @@ export function SunPathMap({
   latitude,
   longitude,
   overlay,
+  overlayFit,
 }: {
   day: SunDay;
   time: number;
@@ -43,11 +49,25 @@ export function SunPathMap({
   longitude: number;
   /** Shown in a small card at the top left of the map (the height graph, on the web). */
   overlay?: ReactNode;
+  /** The overlay card shrinks to fit what's in it (phone: time and sun height). */
+  overlayFit?: boolean;
 }) {
   const t = useTheme();
   const [size, setSize] = useState(0);
   const control = useRef<SunMapControl | null>(null);
-  const [cam, setCam] = useState<MapCamera>({ latitude, longitude, zoom: START_ZOOM });
+  const [cam, setCamNow] = useState<MapCamera>({ latitude, longitude, zoom: START_ZOOM });
+  // The map reports every frame while it moves; redraw the path at most once a frame.
+  const pending = useRef<MapCamera | null>(null);
+  const setCam = useCallback((c: MapCamera) => {
+    const first = pending.current === null;
+    pending.current = c;
+    if (first)
+      requestAnimationFrame(() => {
+        if (pending.current) setCamNow(pending.current);
+        pending.current = null;
+      });
+  }, []);
+  const touch = useMapTouch();
   const onLayout = (e: LayoutChangeEvent) => setSize(e.nativeEvent.layout.width);
 
   const s = size;
@@ -68,11 +88,17 @@ export function SunPathMap({
   // Outside the arc, clear of the sun's own marker when it's at its highest.
   const apex = onCircle(day.apex.azimuth, r + 27, cx, cy);
   const paths = (runs: PathPoint[][]) => runs.map((p) => circlePath(p, r, cx, cy));
+  const halo = t.dark ? '#1e2023' : '#ffffff';
+  const nativePath = useMemo(
+    () => (NATIVE_DRAW ? { day, time, size: s, ink, halo, colours: SUN_COLOURS } : undefined),
+    [day, time, s, ink, halo],
+  );
 
   return (
     <>
       <View
         onLayout={onLayout}
+        {...touch}
         style={{
           width: '100%',
           aspectRatio: 1,
@@ -80,8 +106,18 @@ export function SunPathMap({
           backgroundColor: t.dark ? '#2a3545' : '#eceae4',
         }}
         accessibilityLabel={`Street map with the sun's path for the day. Sun ${up ? 'to the ' + compassWord(sun.azimuth) : 'below the horizon'}.`}>
-        {s > 0 && <SunMap dark={t.dark} latitude={latitude} longitude={longitude} zoom={START_ZOOM} onMove={setCam} control={control} />}
         {s > 0 && (
+          <SunMap
+            dark={t.dark}
+            latitude={latitude}
+            longitude={longitude}
+            zoom={START_ZOOM}
+            onMove={setCam}
+            control={control}
+            path={nativePath}
+          />
+        )}
+        {s > 0 && !NATIVE_DRAW && (
           <Svg width={s} height={s} style={StyleSheet.absoluteFill} pointerEvents="none">
             <Circle cx={cx} cy={cy} r={r} fill="none" stroke={ink} strokeOpacity={0.25} strokeDasharray="3 5" />
             <SvgText x={cx} y={cy - r - 6} textAnchor="middle" fontSize={11} fontFamily={FONT.semibold} fill={ink}>
@@ -124,7 +160,7 @@ export function SunPathMap({
             style={[
               styles.overlay,
               {
-                width: Math.min(220, Math.max(150, s * 0.4)),
+                width: overlayFit ? undefined : Math.min(220, Math.max(150, s * 0.4)),
                 backgroundColor: t.dark ? 'rgba(20,21,24,0.85)' : 'rgba(255,255,255,0.88)',
                 borderColor: t.border,
               },
@@ -234,10 +270,23 @@ export function SunKey() {
 }
 
 /** The phone app keeps the key on one line; the browser stacks it. */
-const KEY_ONE_LINE = Platform.OS !== 'web';
+const KEY_ONE_LINE = !WEB_LAYOUT;
 
 /** Time slider: drag the handle, or Play to watch the sun move across the day. */
-export function TimeSlider({ day, time, tz, onChange }: { day: SunDay; time: number; tz: string; onChange: (time: number) => void }) {
+export function TimeSlider({
+  day,
+  time,
+  tz,
+  onChange,
+  compact,
+}: {
+  day: SunDay;
+  time: number;
+  tz: string;
+  onChange: (time: number) => void;
+  /** Slimmer, for the phone app (Neil, 2026-12-09). */
+  compact?: boolean;
+}) {
   const t = useTheme();
   const [width, setWidth] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -296,13 +345,14 @@ export function TimeSlider({ day, time, tz, onChange }: { day: SunDay; time: num
   const mid = day.from + Math.round(span / 2 / 3600_000) * 3600_000;
 
   return (
-    <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <View style={{ gap: compact ? 0 : 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? 10 : 12 }}>
         <Pressable
           onPress={play}
           accessibilityRole="button"
           accessibilityLabel={playing ? 'Pause' : 'Play the sun across the day'}
-          style={[styles.play, { backgroundColor: C.golden }]}>
+          hitSlop={compact ? 4 : undefined}
+          style={[styles.play, compact && styles.playSmall, { backgroundColor: C.golden }]}>
           <Svg width={18} height={18} viewBox="0 0 24 24">
             {playing ? <Path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="#1c2430" /> : <Path d="M8 5l11 7-11 7z" fill="#1c2430" />}
           </Svg>
@@ -351,10 +401,11 @@ export function TimeSlider({ day, time, tz, onChange }: { day: SunDay; time: num
         style={{
           flexDirection: 'row',
           justifyContent: 'space-between',
-          paddingLeft: 56,
+          paddingLeft: compact ? 46 : 56,
+          marginTop: compact ? -6 : 0,
         }}>
         {[day.from, mid, day.to].map((x) => (
-          <T key={x} muted style={{ fontSize: 11 }}>
+          <T key={x} muted style={{ fontSize: compact ? 10 : 11 }}>
             {formatTime(x, tz)}
           </T>
         ))}
@@ -424,7 +475,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  key: { paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
+  key: { paddingHorizontal: 14, paddingVertical: KEY_ONE_LINE ? 7 : 10, gap: 6 },
   keyRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 },
   keyItem: {
     flexDirection: 'row',
@@ -438,6 +489,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  playSmall: { width: 36, height: 36, borderRadius: 18 },
   track: { flex: 1, height: 44, justifyContent: 'center' },
   rail: { height: 6, borderRadius: 3, overflow: 'hidden' },
   thumb: {

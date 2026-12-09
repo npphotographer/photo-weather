@@ -51,4 +51,6 @@ export interface SavedLocation {
   latitude: number;
   longitude: number;
   createdAt: number;
+  /** Heart on in My places: kept at the top of the list (up to three). */
+  favourite?: boolean;
 }

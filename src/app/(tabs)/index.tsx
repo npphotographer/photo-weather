@@ -7,6 +7,7 @@ import { buildDays, type ForecastDay } from '@/lib/days';
 import {
   brightnessSunLine,
   cloudLine,
+  hourSummary,
   rainLine,
   temperatureLine,
   visibilityLine,
@@ -302,7 +303,9 @@ function HourRow({ h, day, tz, open, onToggle }: { h: HourScore; day: ForecastDa
           {formatTime(h.time, tz)}
         </T>
         <Badge score={h.score} size={36} />
-        <View style={{ flex: 1 }} />
+        <T muted style={{ flex: 1, fontSize: 13, textAlign: 'right' }} numberOfLines={1}>
+          {hourSummary(h)}
+        </T>
         <MainIcon main={h.main} t={t} />
         <T w="semibold" style={{ fontSize: 14, width: 34, textAlign: 'right' }}>
           {Math.round(h.point.temperature)}°

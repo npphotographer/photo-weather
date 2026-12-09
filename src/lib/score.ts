@@ -1,238 +1,181 @@
-import type { HourlyPoint, LightGoal } from './types';
-import { lightPhase, sunPosition, type LightPhase } from './sun';
+import { hourLight, type Light } from './light';
+import { sunPosition } from './sun';
+import type { HourlyPoint } from './types';
 
-export type Impact = 'good' | 'bad' | 'neutral';
-export interface Reason {
-  text: string;
-  impact: Impact;
-}
-export type Confidence = 'high' | 'medium' | 'low';
-
-export interface HourScore {
-  time: number;
-  /** 0–10, one decimal. Null when this hour cannot give the chosen light at all. */
-  score: number | null;
-  reasons: Reason[];
-  phase: LightPhase;
-  sunAltitude: number;
-  sunAzimuth: number;
-  confidence: Confidence;
-  point: HourlyPoint;
-}
+/**
+ * The photography score: one number out of 10 for each hour, from Cloud,
+ * Brightness, Rain and Sun (agreed 2026-12-08). One fixed idea of good light:
+ *  - clear, consistent sun is best;
+ *  - bright overcast is good (fine outside, great inside);
+ *  - sun that keeps going in and out is worse than steady overcast;
+ *  - dull and gloomy light, and rain, pull the score down.
+ * Bands: 7–10 green, 4–6 amber, 0–3 red. Thresholds will be tuned on real shoots.
+ */
 
 const HOUR = 3600_000;
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
-const pct = (x: number) => `${Math.round(x)}%`;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-export function confidenceFor(time: number, now: number): Confidence {
-  const days = (time - now) / (24 * HOUR);
-  if (days <= 2) return 'high';
-  if (days <= 6) return 'medium';
-  return 'low';
+/** The one thing shown on an hour's header: what lowers the score most, or what makes it good. */
+export type MainFactor = 'sun' | 'bright' | 'cloud' | 'dull' | 'rain' | 'twilight';
+
+export type Band = 'good' | 'fair' | 'poor';
+export type Word = 'Excellent' | 'Good' | 'Fair' | 'Poor';
+
+export interface HourScore {
+  time: number;
+  score: number;
+  main: MainFactor;
+  light: Light;
+  /** Sun height (degrees) and bearing (degrees from north) at the middle of the hour. */
+  sunAltitude: number;
+  sunAzimuth: number;
+  point: HourlyPoint;
 }
 
-/** Rain, wind and visibility: the checks every light goal shares. Returns a 0–1 factor. */
-function commonFactor(p: HourlyPoint, goal: LightGoal, reasons: Reason[]): number {
-  let f = 1;
-
-  const chance = p.precipProbability ?? (p.precipitation > 0.1 ? 70 : 10);
-  if (p.precipitation >= 1) {
-    f *= 0.15;
-    reasons.push({ text: `Rain: ${p.precipitation.toFixed(1)} mm in the hour`, impact: 'bad' });
-  } else if (p.precipitation >= 0.2) {
-    f *= 0.4;
-    reasons.push({ text: 'Light rain or showers', impact: 'bad' });
-  } else if (chance >= 70) {
-    f *= 0.5;
-    reasons.push({ text: `Rain likely (${pct(chance)})`, impact: 'bad' });
-  } else if (chance >= 40) {
-    f *= 0.8;
-    reasons.push({ text: `Some chance of rain (${pct(chance)})`, impact: 'bad' });
-  } else if (chance < 20) {
-    reasons.push({ text: 'Dry', impact: 'good' });
-  }
-
-  if (p.windGust > 40) {
-    f *= 0.4;
-    reasons.push({ text: `Gusts to ${Math.round(p.windGust)} mph: tripod and safety risk`, impact: 'bad' });
-  } else if (p.windGust > 28) {
-    f *= 0.75;
-    reasons.push({ text: `Gusty, up to ${Math.round(p.windGust)} mph`, impact: 'bad' });
-  } else if (p.windSpeed < 8) {
-    reasons.push({ text: `Calm (${Math.round(p.windSpeed)} mph)`, impact: 'good' });
-  }
-
-  if (p.visibility !== null) {
-    if (p.visibility < 1000) {
-      // Fog can be wanted for a moody sky, so it costs less there.
-      f *= goal === 'dramatic' ? 0.8 : 0.4;
-      reasons.push({ text: 'Fog or thick mist', impact: goal === 'dramatic' ? 'neutral' : 'bad' });
-    } else if (p.visibility < 5000) {
-      f *= 0.8;
-      reasons.push({ text: `Hazy (visibility ${(p.visibility / 1000).toFixed(1)} km)`, impact: 'bad' });
-    } else if (p.visibility > 20000) {
-      reasons.push({ text: 'Clear air, good visibility', impact: 'good' });
-    }
-  }
-  return f;
+export function band(score: number): Band {
+  if (score >= 7) return 'good';
+  if (score >= 4) return 'fair';
+  return 'poor';
 }
 
-/** How likely the sun is to get through, 0–1, from the three cloud layers. */
-export function sunChance(p: HourlyPoint): number {
-  return (1 - p.cloudLow / 100) * (1 - (0.6 * p.cloudMid) / 100) * (1 - (0.25 * p.cloudHigh) / 100);
+export function word(score: number): Word {
+  if (score >= 9) return 'Excellent';
+  if (score >= 7) return 'Good';
+  if (score >= 4) return 'Fair';
+  return 'Poor';
 }
 
-function goalFactor(
-  goal: LightGoal,
-  p: HourlyPoint,
-  prev: HourlyPoint[],
-  altStart: number,
-  altEnd: number,
-  phase: LightPhase,
-  reasons: Reason[],
-): number | null {
-  const altMax = Math.max(altStart, altEnd);
-  const altMin = Math.min(altStart, altEnd);
+export type RainIntensity = 'light' | 'moderate' | 'heavy';
 
-  switch (goal) {
-    case 'direct-sun': {
-      if (altMax < 0) return null;
-      const s = sunChance(p);
-      if (p.cloudTotal < 20) reasons.push({ text: 'Clear sky', impact: 'good' });
-      if (p.cloudLow > 50) reasons.push({ text: `Low cloud ${pct(p.cloudLow)} likely blocks the sun`, impact: 'bad' });
-      else if (p.cloudMid > 60) reasons.push({ text: `Mid-level cloud ${pct(p.cloudMid)} may dim the sun`, impact: 'bad' });
-      if (p.cloudHigh >= 20 && p.cloudHigh <= 60 && p.cloudLow < 30)
-        reasons.push({ text: 'Thin high cloud adds interest to the sky', impact: 'good' });
-      if (phase === 'golden') reasons.push({ text: 'Golden hour: warm, low sun', impact: 'good' });
-      return clamp(s * (phase === 'golden' ? 1.1 : 1));
-    }
-    case 'soft': {
-      if (altMax < 3) return null;
-      const cover = clamp((p.cloudTotal - 40) / 50);
-      let f = cover * (altMax > 15 ? 1 : 0.8);
-      if (p.cloudTotal >= 85) reasons.push({ text: `Full cloud cover (${pct(p.cloudTotal)}): even light`, impact: 'good' });
-      else if (p.cloudTotal >= 60) reasons.push({ text: `Mostly cloudy (${pct(p.cloudTotal)})`, impact: 'neutral' });
-      else reasons.push({ text: `Only ${pct(p.cloudTotal)} cloud: likely harsh sun and shadows`, impact: 'bad' });
-      const last = prev[prev.length - 1];
-      if (last && Math.abs(last.cloudTotal - p.cloudTotal) > 30) {
-        f *= 0.8;
-        reasons.push({ text: 'Cloud changing quickly: light may flicker', impact: 'bad' });
-      }
-      if (altMax <= 15) reasons.push({ text: 'Sun low: light will be dimmer', impact: 'neutral' });
-      return clamp(f);
-    }
-    case 'dramatic': {
-      if (altMax < -4) return null;
-      const upper = Math.max(p.cloudMid, p.cloudHigh);
-      let f = Math.max(0.2, 1 - Math.abs(upper - 50) / 50);
-      if (upper >= 25 && upper <= 75) reasons.push({ text: `Broken mid or high cloud (${pct(upper)})`, impact: 'good' });
-      else if (p.cloudTotal < 15) reasons.push({ text: 'Clear sky: little drama', impact: 'bad' });
-      else if (upper > 75) reasons.push({ text: `Heavy upper cloud (${pct(upper)}): flat sky`, impact: 'bad' });
-      if (p.cloudLow > 60) {
-        f *= 0.3;
-        reasons.push({ text: `Low cloud ${pct(p.cloudLow)} blocks light and colour`, impact: 'bad' });
-      } else if (p.cloudLow > 40) {
-        f *= 0.6;
-        reasons.push({ text: `Some low cloud (${pct(p.cloudLow)})`, impact: 'bad' });
-      }
-      if (phase === 'golden' || phase === 'blue') {
-        f *= 1.25;
-        reasons.push({ text: 'Near sunrise or sunset: chance of colour', impact: 'good' });
-      }
-      const recentRain = prev.slice(-3).reduce((sum, h) => sum + h.precipitation, 0);
-      if (recentRain > 0.3 && p.precipitation < 0.1) {
-        f *= 1.2;
-        reasons.push({ text: 'Clearing after rain', impact: 'good' });
-      }
-      return clamp(f);
-    }
-    case 'twilight': {
-      // The hour must overlap the band from just below sunset to the end of civil twilight.
-      if (altMax < -8 || altMin > 0) return null;
-      const clarity = (1 - (0.8 * p.cloudLow) / 100) * (1 - (0.5 * p.cloudMid) / 100) * (1 - (0.2 * p.cloudHigh) / 100);
-      if (p.cloudTotal < 30) reasons.push({ text: 'Mostly clear sky for a deep blue', impact: 'good' });
-      if (p.cloudLow > 50) reasons.push({ text: `Low cloud ${pct(p.cloudLow)}: grey sky likely`, impact: 'bad' });
-      reasons.push({ text: 'Blue hour falls in this hour', impact: 'good' });
-      return clamp(clarity);
-    }
+/** Met Office style rain rates, mm per hour. */
+export function rainIntensity(mm: number): RainIntensity | null {
+  if (mm >= 4) return 'heavy';
+  if (mm >= 1) return 'moderate';
+  if (mm >= 0.1) return 'light';
+  return null;
+}
+
+export function rainChance(p: HourlyPoint): number {
+  return p.precipProbability ?? (p.precipitation >= 0.1 ? 70 : 5);
+}
+
+/** An hour counts as wet when rain is forecast in it or is more likely than not. */
+export function isWet(p: HourlyPoint): boolean {
+  return p.precipitation >= 0.1 || rainChance(p) >= 50;
+}
+
+/** 0–1: how much of the light survives the rain risk. */
+export function rainFactor(p: HourlyPoint): number {
+  const chance = rainChance(p);
+  const intensity = rainIntensity(p.precipitation);
+  if (intensity) {
+    const keep = { light: 0.4, moderate: 0.2, heavy: 0.05 }[intensity];
+    return 1 - (Math.max(chance, 50) / 100) * (1 - keep);
   }
+  return 1 - (Math.max(0, chance - 20) / 100) * 0.7;
 }
 
-export function scoreHour(
-  p: HourlyPoint,
-  prev: HourlyPoint[],
-  goal: LightGoal,
-  lat: number,
-  lon: number,
-  now = Date.now(),
-): HourScore {
-  const start = sunPosition(p.time, lat, lon);
+/** 0–1 quality of the light, from brightness and how steady the sun is. */
+export function lightQuality(l: Light): number {
+  // Overcast: 0.15 when gloomy up to 0.8 (score 8) when bright.
+  const overcast = clamp(0.15 + ((l.brightness - 0.15) * 0.65) / 0.6, 0.15, 0.8);
+  const s = l.sunshine;
+  if (s >= 0.75) return lerp(0.9, 1, (s - 0.75) / 0.25);
+  if (s <= 0.15) return overcast;
+  const t = (s - 0.15) / 0.6;
+  // Broken cloud: sun in and out is the hardest light to work with.
+  return clamp(lerp(overcast, 0.9, t) - 0.25 * Math.sin(Math.PI * t));
+}
+
+/** Light quality around sunrise and sunset, when brightness can't be judged: a clear sky is what matters. */
+function twilightQuality(p: HourlyPoint): number {
+  return (1 - (0.7 * p.cloudLow) / 100) * (1 - (0.3 * p.cloudMid) / 100);
+}
+
+export function scoreHour(p: HourlyPoint, lat: number, lon: number): HourScore {
   const mid = sunPosition(p.time + HOUR / 2, lat, lon);
-  const end = sunPosition(p.time + HOUR, lat, lon);
-  const phase = lightPhase(mid.altitude);
-  const reasons: Reason[] = [];
-  const g = goalFactor(goal, p, prev, start.altitude, end.altitude, phase, reasons);
-  let score: number | null = null;
-  if (g !== null) {
-    const c = commonFactor(p, goal, reasons);
-    score = Math.round(g * c * 100) / 10;
-  } else {
-    reasons.length = 0;
-    reasons.push({ text: notPossibleText(goal), impact: 'neutral' });
+  const light = hourLight(p, lat, lon);
+  const twilight = mid.altitude < 2;
+  const q = twilight ? twilightQuality(p) : lightQuality(light);
+  const r = rainFactor(p);
+  const score = Math.round(clamp(q * r) * 10);
+
+  const rainLoss = q * (1 - r);
+  const lightLoss = 1 - q;
+  let main: MainFactor;
+  // A wet hour always shows rain: it is the fact that matters most.
+  if (isWet(p) || (rainLoss > 0.1 && rainLoss >= lightLoss)) main = 'rain';
+  else if (twilight) main = lightLoss > 0.3 ? 'cloud' : 'twilight';
+  else if (lightLoss <= 0.15) main = light.sunshine >= 0.5 ? 'sun' : 'bright';
+  else if (light.sunshine > 0.15) main = 'cloud';
+  else main = light.brightness >= 0.6 ? 'bright' : 'dull';
+
+  return { time: p.time, score, main, light, sunAltitude: mid.altitude, sunAzimuth: mid.azimuth, point: p };
+}
+
+/** Hours worth showing: any part of the hour from the start of morning blue hour to the end of evening blue hour. */
+export function isPhotoHour(time: number, lat: number, lon: number): boolean {
+  const a = sunPosition(time, lat, lon).altitude;
+  const b = sunPosition(time + HOUR, lat, lon).altitude;
+  return Math.max(a, b) >= -6;
+}
+
+/** The day's score is its best hour, so the strip shows where the good light is. */
+export function dayScore(hours: HourScore[]): number | null {
+  return hours.length ? Math.max(...hours.map((h) => h.score)) : null;
+}
+
+/* ---------------- Drone ---------------- */
+
+export type DroneLevel = 'green' | 'orange' | 'red';
+export interface DroneVerdict {
+  level: DroneLevel;
+  /** Main reason for an orange or red light, e.g. "Gusts". Null when green. */
+  reason: string | null;
+}
+
+/** Rough height of the base of low cloud, metres: 125 m per degree of dew-point spread. */
+export function cloudBase(p: HourlyPoint): number | null {
+  if (p.dewPoint == null) return null;
+  return Math.max(0, 125 * (p.temperature - p.dewPoint));
+}
+
+const RANK: Record<DroneLevel, number> = { green: 0, orange: 1, red: 2 };
+
+/**
+ * Drone light, safety only (Neil's limits for a DJI Mini class drone):
+ * gusts green up to 12 mph, orange 13–20, red 21+; rain likely red, a small chance orange;
+ * visibility matters most for keeping the drone in sight; low cloud; cold batteries.
+ * Always shown with a reminder to follow the maker's and the CAA's guidance.
+ */
+export function droneVerdict(p: HourlyPoint): DroneVerdict {
+  const checks: { level: DroneLevel; reason: string }[] = [];
+  const snow = (p.snowfall ?? 0) > 0;
+  const chance = rainChance(p);
+  if (isWet(p) || chance >= 60) checks.push({ level: 'red', reason: snow ? 'Snow' : 'Rain' });
+  else if (chance >= 25 || p.precipitation > 0) checks.push({ level: 'orange', reason: snow ? 'Snow' : 'Rain' });
+
+  const gust = Math.round(p.windGust);
+  if (gust >= 21) checks.push({ level: 'red', reason: 'Gusts' });
+  else if (gust >= 13) checks.push({ level: 'orange', reason: 'Gusts' });
+
+  if (p.visibility != null) {
+    if (p.visibility < 1000) checks.push({ level: 'red', reason: 'Poor visibility' });
+    else if (p.visibility < 3000) checks.push({ level: 'orange', reason: 'Poor visibility' });
   }
-  return {
-    time: p.time,
-    score,
-    reasons,
-    phase,
-    sunAltitude: mid.altitude,
-    sunAzimuth: mid.azimuth,
-    confidence: confidenceFor(p.time, now),
-    point: p,
-  };
-}
 
-function notPossibleText(goal: LightGoal): string {
-  switch (goal) {
-    case 'direct-sun':
-      return 'Sun is below the horizon';
-    case 'soft':
-      return 'Not enough daylight';
-    case 'dramatic':
-      return 'Too dark';
-    case 'twilight':
-      return 'Not twilight';
+  const base = cloudBase(p);
+  if (p.cloudLow >= 50 && base != null) {
+    if (base < 150) checks.push({ level: 'red', reason: 'Low cloud' });
+    else if (base < 300) checks.push({ level: 'orange', reason: 'Low cloud' });
   }
-}
 
-export function scoreForecast(hours: HourlyPoint[], goal: LightGoal, lat: number, lon: number, now = Date.now()): HourScore[] {
-  return hours
-    .map((p, i) => scoreHour(p, hours.slice(Math.max(0, i - 3), i), goal, lat, lon, now))
-    .filter((h) => h.time + HOUR > now);
-}
+  if (p.temperature < -10) checks.push({ level: 'red', reason: 'Too cold' });
+  else if (p.temperature > 40) checks.push({ level: 'red', reason: 'Too hot' });
+  else if (p.temperature < 0) checks.push({ level: 'orange', reason: 'Cold batteries' });
 
-/** Nearer forecasts are more trustworthy, so they rank a little higher at equal scores. */
-const CONFIDENCE_WEIGHT: Record<Confidence, number> = { high: 1, medium: 0.95, low: 0.85 };
-const rankValue = (s: HourScore) => (s.score ?? 0) * CONFIDENCE_WEIGHT[s.confidence];
-
-/** The best hours, at least `gapHours` apart, best first (score weighted by forecast confidence). */
-export function bestSlots(scores: HourScore[], count = 5, gapHours = 3, minScore = 5): HourScore[] {
-  const sorted = scores
-    .filter((s): s is HourScore & { score: number } => s.score !== null && s.score >= minScore)
-    .sort((a, b) => rankValue(b) - rankValue(a) || a.time - b.time);
-  const picked: HourScore[] = [];
-  for (const s of sorted) {
-    if (picked.every((p) => Math.abs(p.time - s.time) >= gapHours * HOUR)) picked.push(s);
-    if (picked.length >= count) break;
-  }
-  return picked;
-}
-
-/** One line that sums up the hour, for lists. */
-export function headline(s: HourScore): string {
-  const good = s.reasons.find((r) => r.impact === 'good');
-  const bad = s.reasons.find((r) => r.impact === 'bad');
-  if (s.score === null) return s.reasons[0]?.text ?? '';
-  if (s.score >= 6) return good?.text ?? bad?.text ?? '';
-  return bad?.text ?? good?.text ?? '';
+  let worst: DroneVerdict = { level: 'green', reason: null };
+  for (const c of checks) if (RANK[c.level] > RANK[worst.level]) worst = c;
+  return worst;
 }

@@ -1,0 +1,384 @@
+import { Link } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { buildDays, type ForecastDay } from '@/lib/days';
+import {
+  brightnessSunLine,
+  cloudLine,
+  rainLine,
+  temperatureLine,
+  visibilityLine,
+  windLine,
+} from '@/lib/describe';
+import { activeProvider } from '@/lib/providers';
+import { band, droneVerdict, word, type HourScore, type MainFactor } from '@/lib/score';
+import type { DayLight } from '@/lib/sun';
+import { dayLabel, formatTime } from '@/lib/time';
+import {
+  BrightCloudIcon,
+  CameraIcon,
+  CloudIcon,
+  DropIcon,
+  DroneIcon,
+  EyeIcon,
+  MoonIcon,
+  PinIcon,
+  RainIcon,
+  SunIcon,
+  SunriseIcon,
+  SunsetIcon,
+  ThermometerIcon,
+  TwilightIcon,
+  WindIcon,
+} from '@/ui/icons';
+import { T } from '@/ui/text';
+import { bandColours, C, droneColours, useTheme, useThemeToggle, type Theme } from '@/ui/theme';
+import { useHereForecast } from '@/ui/use-here-forecast';
+
+const HOUR = 3600_000;
+
+export default function ForecastScreen() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const { place, forecast, loading, note, refresh } = useHereForecast();
+  const [dayIndex, setDayIndex] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
+
+  const days = useMemo(() => (forecast ? buildDays(forecast) : []), [forecast]);
+  const day = days[Math.min(dayIndex, days.length - 1)];
+  const tz = forecast?.timezone ?? 'Europe/London';
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: t.bg }}
+      contentContainerStyle={[styles.page, { paddingTop: insets.top + 12 }]}
+      refreshControl={<RefreshControl refreshing={loading && !!forecast} onRefresh={refresh} tintColor={t.muted} />}>
+      <Header name={place?.name ?? 'Finding you…'} />
+
+      {note && (
+        <View style={[styles.card, styles.note, { backgroundColor: t.card }]}>
+          <T style={{ fontSize: 13, lineHeight: 18 }}>{note}</T>
+        </View>
+      )}
+
+      {!forecast && loading && <ActivityIndicator color={t.accent} style={{ marginTop: 40 }} />}
+
+      {day && (
+        <>
+          <DayStrip
+            days={days}
+            selected={days.indexOf(day)}
+            tz={tz}
+            onPick={(i) => {
+              setDayIndex(i);
+              setOpen(null);
+            }}
+          />
+          <View style={styles.section}>
+            <LightTimes light={day.light} dayStart={day.start} dayEnd={day.end} tz={tz} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <ToolButton label="Sun tracker" icon={<SunIcon size={44} />} />
+              <ToolButton label="Cloud map" icon={<CloudIcon size={44} color={t.text} />} />
+            </View>
+          </View>
+          <View style={[styles.section, { gap: 6 }]}>
+            {day.hours.length === 0 && (
+              <View style={[styles.card, { backgroundColor: t.card, padding: 14 }]}>
+                <T muted style={{ fontSize: 14 }}>
+                  No more daylight today. Pick another day above.
+                </T>
+              </View>
+            )}
+            {day.hours.map((h) => (
+              <HourRow
+                key={h.time}
+                h={h}
+                day={day}
+                tz={tz}
+                open={open === h.time}
+                onToggle={() => setOpen(open === h.time ? null : h.time)}
+              />
+            ))}
+          </View>
+        </>
+      )}
+
+      <Link href="/credits" style={{ color: t.muted, fontSize: 12, textAlign: 'center', paddingVertical: 16 }}>
+        {activeProvider().attribution.text} (CC BY 4.0) · Data credits
+      </Link>
+    </ScrollView>
+  );
+}
+
+function Header({ name }: { name: string }) {
+  const t = useTheme();
+  const toggle = useThemeToggle();
+  return (
+    <View style={styles.header}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <PinIcon color={t.onBg} />
+          <T style={{ fontSize: 12, color: t.onBg }}>Your location</T>
+        </View>
+        <T w="bold" style={{ fontSize: 24, color: t.onBg }} numberOfLines={1}>
+          {name}
+        </T>
+      </View>
+      <Pressable
+        onPress={toggle}
+        accessibilityRole="button"
+        accessibilityLabel="Switch day or night theme"
+        style={[styles.themeButton, { borderColor: t.border, backgroundColor: t.card }]}>
+        {t.dark ? <SunIcon size={20} color={t.text} /> : <MoonIcon size={20} color={t.text} />}
+      </Pressable>
+    </View>
+  );
+}
+
+function Badge({ score, size }: { score: number | null; size: number }) {
+  const c = score === null ? { bg: '#8a9099', fg: '#fff' } : bandColours(band(score));
+  return (
+    <View
+      accessibilityLabel={score === null ? 'No score' : `Score ${score} out of 10`}
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <T w="bold" style={{ fontSize: 15, color: c.fg }}>
+        {score ?? '–'}
+      </T>
+    </View>
+  );
+}
+
+function DayStrip({ days, selected, tz, onPick }: { days: ForecastDay[]; selected: number; tz: string; onPick: (i: number) => void }) {
+  const t = useTheme();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+      {days.map((d, i) => {
+        const l = dayLabel(d.start + 12 * HOUR, tz);
+        return (
+          <Pressable
+            key={d.key}
+            onPress={() => onPick(i)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: i === selected }}
+            accessibilityLabel={`${l.dow} ${l.num}, best score ${d.score ?? 'none'}`}
+            style={[styles.dayCell, { backgroundColor: t.card, borderColor: i === selected ? t.text : 'transparent' }]}>
+            <T muted style={{ fontSize: 11 }}>
+              {i === 0 ? 'Today' : `${l.dow} ${l.num}`}
+            </T>
+            <Badge score={d.score} size={34} />
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** Colour-coded bar of the whole day plus sunrise/sunset with golden and blue hour times. */
+function LightTimes({ light, dayStart, dayEnd, tz }: { light: DayLight; dayStart: number; dayEnd: number; tz: string }) {
+  const t = useTheme();
+  const ms = (d: Date | null) => (d ? d.getTime() : null);
+  const marks = [
+    ms(light.morningBlue[0]),
+    ms(light.morningBlue[1]),
+    ms(light.morningGolden[1]),
+    ms(light.eveningGolden[0]),
+    ms(light.eveningBlue[0]),
+    ms(light.eveningBlue[1]),
+  ];
+  const colours = [t.nightBar, C.blue, C.golden, t.dayBar, C.golden, C.blue, t.nightBar];
+  const segments: { flex: number; colour: string }[] = [];
+  if (marks.every((m) => m !== null)) {
+    const edges = [dayStart, ...(marks as number[]), dayEnd];
+    for (let i = 0; i < colours.length; i++) {
+      const flex = Math.max(0, edges[i + 1] - edges[i]);
+      if (flex > 0) segments.push({ flex, colour: colours[i] });
+    }
+  } else {
+    segments.push({ flex: 1, colour: light.sunrise ? t.dayBar : t.nightBar });
+  }
+  const time = (d: Date | null) => (d ? formatTime(d.getTime(), tz) : '–');
+  const range = (r: [Date | null, Date | null]) => `${time(r[0])}–${time(r[1])}`;
+  return (
+    <View style={[styles.card, { backgroundColor: t.card, padding: 14, gap: 12 }]}>
+      <View style={styles.bar} accessibilityLabel="Light through the day">
+        {segments.map((s, i) => (
+          <View key={i} style={{ flex: s.flex, backgroundColor: s.colour }} />
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ flex: 1, gap: 6 }}>
+          <View style={styles.row}>
+            <SunriseIcon />
+            <T w="semibold" style={{ fontSize: 15 }}>
+              {time(light.sunrise)}
+            </T>
+          </View>
+          <KeyLine colour={C.blue} label="Blue" value={range(light.morningBlue)} />
+          <KeyLine colour={C.golden} label="Golden" value={range(light.morningGolden)} />
+        </View>
+        <View style={{ flex: 1, gap: 6 }}>
+          <View style={styles.row}>
+            <SunsetIcon />
+            <T w="semibold" style={{ fontSize: 15 }}>
+              {time(light.sunset)}
+            </T>
+          </View>
+          <KeyLine colour={C.golden} label="Golden" value={range(light.eveningGolden)} />
+          <KeyLine colour={C.blue} label="Blue" value={range(light.eveningBlue)} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function KeyLine({ colour, label, value }: { colour: string; label: string; value: string }) {
+  return (
+    <View style={[styles.row, { gap: 6 }]}>
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colour }} />
+      <T w="semibold" style={{ fontSize: 11 }}>
+        {label}
+      </T>
+      <T muted style={{ fontSize: 11 }}>
+        {value}
+      </T>
+    </View>
+  );
+}
+
+function ToolButton({ label, icon }: { label: string; icon: React.ReactNode }) {
+  const t = useTheme();
+  const [tapped, setTapped] = useState(false);
+  return (
+    <Pressable
+      onPress={() => setTapped(true)}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, coming soon`}
+      style={[styles.card, styles.tool, { backgroundColor: t.card }]}>
+      {icon}
+      <T w="semibold" style={{ fontSize: 14 }}>
+        {label}
+      </T>
+      {tapped && (
+        <T muted style={{ fontSize: 11 }}>
+          Coming in a later update
+        </T>
+      )}
+    </Pressable>
+  );
+}
+
+function MainIcon({ main, t }: { main: MainFactor; t: Theme }) {
+  const size = 22;
+  switch (main) {
+    case 'sun':
+      return <SunIcon size={size} label="Sunny" />;
+    case 'bright':
+      return <BrightCloudIcon size={size} color={t.muted} label="Bright cloud" />;
+    case 'cloud':
+      return <CloudIcon size={size} color={t.muted} label="Cloud lowers the score" />;
+    case 'dull':
+      return <CloudIcon size={size} color={t.muted} fill={t.dark ? '#5b636e' : '#9aa3ad'} label="Dull light lowers the score" />;
+    case 'rain':
+      return <RainIcon size={size} label="Rain lowers the score" />;
+    case 'twilight':
+      return <TwilightIcon size={size} label="Twilight" />;
+  }
+}
+
+function HourRow({ h, day, tz, open, onToggle }: { h: HourScore; day: ForecastDay; tz: string; open: boolean; onToggle: () => void }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: t.card, overflow: 'hidden' }]}>
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={styles.hourHeader}>
+        <T w="semibold" style={{ fontSize: 15, width: 48 }}>
+          {formatTime(h.time, tz)}
+        </T>
+        <Badge score={h.score} size={36} />
+        <View style={{ flex: 1 }} />
+        <MainIcon main={h.main} t={t} />
+        <T w="semibold" style={{ fontSize: 14, width: 34, textAlign: 'right' }}>
+          {Math.round(h.point.temperature)}°
+        </T>
+      </Pressable>
+      {open && <HourDetail h={h} day={day} tz={tz} />}
+    </View>
+  );
+}
+
+function DetailLine({ icon, text }: { icon: React.ReactNode; text: string }) {
+  return (
+    <View style={[styles.row, { gap: 8 }]}>
+      <View style={{ width: 26, alignItems: 'center' }}>{icon}</View>
+      <T style={{ flex: 1, fontSize: 13, lineHeight: 17 }}>{text}</T>
+    </View>
+  );
+}
+
+function Pill({ text, bg, fg }: { text: string; bg: string; fg: string }) {
+  return (
+    <View style={{ backgroundColor: bg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 2 }}>
+      <T w="bold" style={{ fontSize: 13, color: fg }}>
+        {text}
+      </T>
+    </View>
+  );
+}
+
+function HourDetail({ h, day, tz }: { h: HourScore; day: ForecastDay; tz: string }) {
+  const t = useTheme();
+  const p = h.point;
+  const rest = day.from.filter((x) => x.time >= h.time);
+  const drone = droneVerdict(p);
+  const dc = droneColours(drone.level);
+  const pc = bandColours(band(h.score));
+  return (
+    <View style={[styles.detail, { borderTopColor: t.border }]}>
+      <DetailLine icon={<CloudIcon size={24} color={t.text} label="Cloud" />} text={cloudLine(p)} />
+      <DetailLine icon={<SunIcon size={24} label="Brightness and sun" />} text={brightnessSunLine(h)} />
+      <DetailLine icon={<DropIcon size={24} label="Rain" />} text={rainLine(rest, tz, day.end)} />
+      <DetailLine icon={<WindIcon size={24} color={t.text} label="Wind" />} text={windLine(p)} />
+      <DetailLine icon={<EyeIcon size={24} color={t.text} label="Visibility" />} text={visibilityLine(p)} />
+      <DetailLine icon={<ThermometerIcon size={24} color={t.text} label="Temperature" />} text={temperatureLine(p)} />
+      <View style={[styles.row, styles.overall, { borderTopColor: t.border }]}>
+        <CameraIcon size={24} color={t.text} />
+        <T w="semibold" style={{ flex: 1, fontSize: 13 }}>
+          Photography overall:
+        </T>
+        <Pill text={word(h.score)} bg={pc.bg} fg={pc.fg} />
+      </View>
+      <View style={[styles.row, { gap: 8 }]}>
+        <DroneIcon size={24} color={t.text} />
+        <T w="semibold" style={{ flex: 1, fontSize: 13 }}>
+          Drone overall:
+        </T>
+        <Pill text={drone.reason ?? 'OK'} bg={dc.bg} fg={dc.fg} />
+      </View>
+      <T muted style={{ fontSize: 11 }}>
+        Drone: follow your drone maker&apos;s and the CAA&apos;s safety guidance.
+      </T>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { paddingBottom: 24, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 20, paddingBottom: 10 },
+  themeButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  note: { marginHorizontal: 16, marginBottom: 8, padding: 12 },
+  strip: { gap: 8, paddingHorizontal: 20, paddingBottom: 12 },
+  dayCell: { width: 58, paddingVertical: 8, borderRadius: 12, borderWidth: 2, alignItems: 'center', gap: 4 },
+  section: { paddingHorizontal: 16, paddingVertical: 4, gap: 8 },
+  card: { borderRadius: 14 },
+  bar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tool: { flex: 1, paddingVertical: 16, paddingHorizontal: 14, alignItems: 'center', gap: 8, minHeight: 52 },
+  hourHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingHorizontal: 14, minHeight: 56 },
+  detail: { borderTopWidth: 1, paddingTop: 8, paddingBottom: 12, paddingHorizontal: 14, gap: 8 },
+  overall: { borderTopWidth: 1, paddingTop: 8 },
+});

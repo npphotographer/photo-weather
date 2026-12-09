@@ -1,22 +1,39 @@
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  useFonts,
+} from '@expo-google-fonts/inter';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
 
-import { useTheme } from '@/ui/theme';
+import { FONT } from '@/ui/text';
+import { ThemeRoot, useTheme } from '@/ui/theme';
 
 export default function RootLayout() {
-  const scheme = useColorScheme();
+  const [loaded, error] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  if (!loaded && !error) return null;
+  return (
+    <ThemeRoot>
+      <Navigation />
+    </ThemeRoot>
+  );
+}
+
+function Navigation() {
   const t = useTheme();
-  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const base = t.dark ? DarkTheme : DefaultTheme;
   return (
     <ThemeProvider
-      value={{ ...base, colors: { ...base.colors, background: t.bg, card: t.bg, text: t.ink, primary: t.accent, border: t.line } }}>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontWeight: '700' } }}>
-        <Stack.Screen name="index" options={{ title: 'Photo Weather' }} />
-        <Stack.Screen name="add" options={{ title: 'Add a location', presentation: 'modal' }} />
-        <Stack.Screen name="location/[id]" options={{ title: '' }} />
-        <Stack.Screen name="credits" options={{ title: 'Data credits' }} />
+      value={{
+        ...base,
+        colors: { ...base.colors, background: t.bg, card: t.bg, text: t.text, primary: t.accent, border: t.border },
+      }}>
+      <StatusBar style={t.dark ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: FONT.bold } }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="credits" options={{ title: 'Data sources and credits' }} />
       </Stack>
     </ThemeProvider>
   );

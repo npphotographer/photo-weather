@@ -11,6 +11,8 @@ export interface HourlyPoint {
   precipProbability: number | null;
   /** Precipitation in the hour, mm. */
   precipitation: number;
+  /** Snow in the hour, cm (0 if the provider has none). */
+  snowfall?: number;
   /** Wind at 10 m, mph. */
   windSpeed: number;
   windGust: number;
@@ -18,6 +20,19 @@ export interface HourlyPoint {
   visibility: number | null;
   /** Air temperature, °C. */
   temperature: number;
+  /** Feels-like temperature, °C (null if the provider has none). */
+  apparentTemperature?: number | null;
+  /** Dew point, °C, used to estimate the height of low cloud and to tell mist from haze. */
+  dewPoint?: number | null;
+  /** Relative humidity, percent. */
+  humidity?: number | null;
+  /**
+   * Mean sunlight on a flat surface over THIS hour (time to time + 1h), W/m².
+   * Providers that report the preceding hour must shift it into this shape.
+   */
+  shortwave?: number | null;
+  /** Mean direct (unscattered) sunlight on a flat surface over this hour, W/m². */
+  direct?: number | null;
 }
 
 export interface Forecast {
@@ -30,21 +45,10 @@ export interface Forecast {
   hours: HourlyPoint[];
 }
 
-/** The kind of light the photographer wants at a location. */
-export type LightGoal = 'direct-sun' | 'soft' | 'dramatic' | 'twilight';
-
-export const LIGHT_GOALS: { id: LightGoal; label: string; description: string }[] = [
-  { id: 'direct-sun', label: 'Direct sun', description: 'Clear or mostly clear sky, sun not blocked' },
-  { id: 'soft', label: 'Soft light', description: 'Even, bright overcast with no harsh shadows' },
-  { id: 'dramatic', label: 'Dramatic sky', description: 'Broken or high cloud, clearing showers, colour at sunrise and sunset' },
-  { id: 'twilight', label: 'Twilight', description: 'A dry, mostly clear blue-hour sky' },
-];
-
 export interface SavedLocation {
   id: string;
   name: string;
   latitude: number;
   longitude: number;
-  goal: LightGoal;
   createdAt: number;
 }

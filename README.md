@@ -1,8 +1,10 @@
 # Photo Weather
 
-A weather app for photographers. For each saved location it scores every hour of the next 15 days
-for the light you want (direct sun, soft light, dramatic sky or twilight), ranks the best times,
-and explains each score.
+A weather app for photographers. It opens at your current location and gives every daylight hour
+of the next 15 days one photography score out of 10 (from cloud, brightness, rain and sun), with
+plain-English detail lines, light times (golden and blue hour) and a drone safety light.
+
+Score logic: `src/lib/score.ts` and `src/lib/light.ts`. Detail wording: `src/lib/describe.ts`.
 
 Runs on Android, iOS and the web from one Expo (React Native) codebase.
 

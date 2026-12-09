@@ -1,0 +1,294 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
+
+import { arcPieces, circlePath, HORIZON, onCircle, STEP, type PathPoint, type SunDay } from '@/lib/sun-path';
+import { sunPosition } from '@/lib/sun';
+import { formatTime } from '@/lib/time';
+import { SunMap } from '@/ui/map/sun-map';
+import { FONT, T } from '@/ui/text';
+import { C, useTheme } from '@/ui/theme';
+
+/** Colours from the approved Sun tracker mock-up (2026-12-08). */
+export const SUN_COLOURS = {
+  arc: '#f2c230',
+  golden: '#e98a1b',
+  blue: C.blue,
+  sunrise: '#2f9e4f',
+  sunset: '#c8352e',
+  here: '#1f6fd1',
+};
+
+/** Height of the sun as a short phrase: "15°", or "Not risen" / "Set" when it's below the horizon. */
+export function heightText(altitude: number, time: number, apexTime: number): string {
+  if (altitude > HORIZON) return `${Math.max(0, Math.round(altitude))}°`;
+  return time < apexTime ? 'Not risen' : 'Set';
+}
+
+/** The street map with the day's sun path, sunrise and sunset lines, and the sun at `time`. */
+export function SunPathMap({ day, time, latitude, longitude }: { day: SunDay; time: number; latitude: number; longitude: number }) {
+  const t = useTheme();
+  const [size, setSize] = useState(0);
+  const [zoom, setZoom] = useState(15);
+  const onLayout = (e: LayoutChangeEvent) => setSize(e.nativeEvent.layout.width);
+
+  const s = size;
+  const c = s / 2;
+  const r = s * 0.39;
+  const pieces = useMemo(() => arcPieces(day.points), [day]);
+  const sun = sunPosition(time, latitude, longitude);
+  const up = sun.altitude > HORIZON;
+  const ink = t.dark ? '#eef0f2' : '#1c2430';
+  const end = (bearing: number | null) => (bearing === null ? null : onCircle(bearing, r + 12, c, c));
+  const rise = end(day.riseBearing);
+  const set = end(day.setBearing);
+  const now = onCircle(sun.azimuth, r, c, c);
+  // Outside the arc, clear of the sun's own marker when it's at its highest.
+  const apex = onCircle(day.apex.azimuth, r + 27, c, c);
+  const paths = (runs: PathPoint[][]) => runs.map((p) => circlePath(p, r, c, c));
+
+  return (
+    <View
+      onLayout={onLayout}
+      style={{ width: '100%', aspectRatio: 1, backgroundColor: t.dark ? '#2a3545' : '#eceae4' }}
+      accessibilityLabel={`Street map with the sun's path for the day. Sun ${up ? 'to the ' + compassWord(sun.azimuth) : 'below the horizon'}.`}>
+      {s > 0 && <SunMap dark={t.dark} latitude={latitude} longitude={longitude} zoom={zoom} />}
+      {s > 0 && (
+        <Svg width={s} height={s} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Circle cx={c} cy={c} r={r} fill="none" stroke={ink} strokeOpacity={0.25} strokeDasharray="3 5" />
+          <SvgText x={c} y={c - r - 6} textAnchor="middle" fontSize={11} fontFamily={FONT.semibold} fill={ink}>
+            N
+          </SvgText>
+          {rise && <Line x1={c} y1={c} x2={rise.x} y2={rise.y} stroke={SUN_COLOURS.sunrise} strokeWidth={2.5} strokeDasharray="6 4" />}
+          {set && <Line x1={c} y1={c} x2={set.x} y2={set.y} stroke={SUN_COLOURS.sunset} strokeWidth={2.5} strokeDasharray="6 4" />}
+          {paths(pieces.blue).map((d, i) => (
+            <Path key={`b${i}`} d={d} fill="none" stroke={SUN_COLOURS.blue} strokeWidth={7} strokeLinecap="round" />
+          ))}
+          {paths(pieces.up).map((d, i) => (
+            <Path key={`u${i}`} d={d} fill="none" stroke={SUN_COLOURS.arc} strokeWidth={5} strokeLinecap="round" />
+          ))}
+          {paths(pieces.golden).map((d, i) => (
+            <Path key={`g${i}`} d={d} fill="none" stroke={SUN_COLOURS.golden} strokeWidth={7} strokeLinecap="round" />
+          ))}
+          {up && <Line x1={c} y1={c} x2={now.x} y2={now.y} stroke={ink} strokeWidth={2.5} />}
+          {up && <Circle cx={now.x} cy={now.y} r={10} fill={SUN_COLOURS.arc} stroke={ink} strokeWidth={2} />}
+          {day.apex.altitude > HORIZON &&
+            // Drawn twice: a soft halo first so the number reads over any street.
+            [t.dark ? '#1e2023' : '#ffffff', ink].map((colour, i) => (
+              <SvgText
+                key={i}
+                x={apex.x}
+                y={apex.y + 5}
+                textAnchor="middle"
+                fontSize={13}
+                fontFamily={FONT.bold}
+                fill={colour}
+                stroke={i ? undefined : colour}
+                strokeWidth={i ? 0 : 3}>
+                {`${Math.round(day.apex.altitude)}°`}
+              </SvgText>
+            ))}
+          <Circle cx={c} cy={c} r={7} fill={SUN_COLOURS.here} stroke="#ffffff" strokeWidth={3} />
+        </Svg>
+      )}
+      <View style={styles.zoom}>
+        <ZoomButton label="Zoom in" sign="+" onPress={() => setZoom((z) => Math.min(18, z + 1))} />
+        <ZoomButton label="Zoom out" sign="−" onPress={() => setZoom((z) => Math.max(10, z - 1))} />
+      </View>
+    </View>
+  );
+}
+
+function compassWord(bearing: number): string {
+  return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(bearing / 45) % 8];
+}
+
+function ZoomButton({ label, sign, onPress }: { label: string; sign: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[styles.zoomButton, { backgroundColor: t.cardSolid, borderColor: t.border }]}>
+      <T w="semibold" style={{ fontSize: 20, lineHeight: 22 }}>
+        {sign}
+      </T>
+    </Pressable>
+  );
+}
+
+/** Four-item key, as approved: Golden, Blue, Sunrise, Sunset. */
+export function SunKey() {
+  const items: { label: string; colour: string; dashed?: boolean }[] = [
+    { label: 'Golden', colour: SUN_COLOURS.golden },
+    { label: 'Blue', colour: SUN_COLOURS.blue },
+    { label: 'Sunrise', colour: SUN_COLOURS.sunrise, dashed: true },
+    { label: 'Sunset', colour: SUN_COLOURS.sunset, dashed: true },
+  ];
+  return (
+    <View style={styles.key}>
+      {items.map((k) => (
+        <View key={k.label} style={styles.keyItem}>
+          {k.dashed ? (
+            <Svg width={14} height={6}>
+              <Line x1={0} y1={3} x2={14} y2={3} stroke={k.colour} strokeWidth={2} strokeDasharray="4 2" />
+            </Svg>
+          ) : (
+            <View style={{ width: 14, height: 6, borderRadius: 3, backgroundColor: k.colour }} />
+          )}
+          <T muted style={{ fontSize: 11 }}>
+            {k.label}
+          </T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Time slider: drag the handle, or Play to watch the sun move across the day. */
+export function TimeSlider({ day, time, tz, onChange }: { day: SunDay; time: number; tz: string; onChange: (time: number) => void }) {
+  const t = useTheme();
+  const [width, setWidth] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const span = day.to - day.from;
+  const frac = Math.min(1, Math.max(0, (time - day.from) / span));
+  const startX = useRef(0);
+  const live = useRef({ width, onChange, day });
+  live.current = { width, onChange, day };
+  const timeRef = useRef(time);
+  timeRef.current = time;
+
+  const snap = (x: number) => {
+    const { width: w, day: d } = live.current;
+    const f = Math.min(1, Math.max(0, x / Math.max(1, w)));
+    return d.from + Math.round((f * (d.to - d.from)) / STEP) * STEP;
+  };
+
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: (e) => {
+          setPlaying(false);
+          startX.current = e.nativeEvent.locationX;
+          live.current.onChange(snap(startX.current));
+        },
+        onPanResponderMove: (_e, g) => live.current.onChange(snap(startX.current + g.dx)),
+      }),
+    [],
+  );
+
+  // Play: the whole range in about eight seconds, stopping at the end.
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => {
+      const next = timeRef.current + STEP;
+      if (next >= day.to) {
+        live.current.onChange(day.to);
+        setPlaying(false);
+      } else live.current.onChange(next);
+    }, Math.max(20, 8000 / (span / STEP)));
+    return () => clearInterval(id);
+  }, [playing, day, span]);
+
+  const play = () => {
+    if (!playing && time >= day.to) onChange(day.from);
+    setPlaying(!playing);
+  };
+
+  const nudge = (by: number) => onChange(Math.min(day.to, Math.max(day.from, time + by)));
+  const mid = day.from + Math.round(span / 2 / 3600_000) * 3600_000;
+
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Pressable
+          onPress={play}
+          accessibilityRole="button"
+          accessibilityLabel={playing ? 'Pause' : 'Play the sun across the day'}
+          style={[styles.play, { backgroundColor: C.golden }]}>
+          <Svg width={18} height={18} viewBox="0 0 24 24">
+            {playing ? (
+              <Path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="#1c2430" />
+            ) : (
+              <Path d="M8 5l11 7-11 7z" fill="#1c2430" />
+            )}
+          </Svg>
+        </Pressable>
+        <View
+          style={styles.track}
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel="Time of day"
+          accessibilityValue={{ text: formatTime(time, tz) }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === 'increment' ? 15 * 60_000 : -15 * 60_000)}
+          {...pan.panHandlers}>
+          <View pointerEvents="none" style={[styles.rail, { backgroundColor: t.dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)' }]}>
+            <View style={{ width: `${frac * 100}%`, height: '100%', backgroundColor: C.golden, borderRadius: 3 }} />
+          </View>
+          <View
+            pointerEvents="none"
+            style={[styles.thumb, { left: frac * width - 12, backgroundColor: C.golden, borderColor: t.cardSolid }]}
+          />
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 56 }}>
+        {[day.from, mid, day.to].map((x) => (
+          <T key={x} muted style={{ fontSize: 11 }}>
+            {formatTime(x, tz)}
+          </T>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Small graph of the sun's height across the slider's range, with the chosen time marked. */
+export function HeightGraph({ day, time, tz }: { day: SunDay; time: number; tz: string }) {
+  const t = useTheme();
+  const [w, setW] = useState(0);
+  const h = 90;
+  const base = 80;
+  const top = Math.max(1, day.apex.altitude);
+  const x = (tm: number) => ((tm - day.from) / (day.to - day.from)) * w;
+  const y = (alt: number) => base - (Math.max(alt, 0) / top) * 64;
+  const d = day.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.time).toFixed(1)} ${y(p.altitude).toFixed(1)}`).join(' ');
+  const here = day.points.reduce((a, b) => (Math.abs(b.time - time) < Math.abs(a.time - time) ? b : a));
+  const ink = t.dark ? '#eef0f2' : '#1c2430';
+  return (
+    <View style={{ gap: 6 }}>
+      <T w="semibold" style={{ fontSize: 13 }}>
+        Sun height through the day
+      </T>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: h }}>
+        {w > 0 && (
+          <Svg width={w} height={h} accessibilityLabel="Graph of the sun's height through the day">
+            <Line x1={0} y1={base} x2={w} y2={base} stroke={ink} strokeOpacity={0.25} />
+            <Path d={d} fill="none" stroke={C.golden} strokeWidth={2.5} />
+            <Line x1={x(time)} y1={0} x2={x(time)} y2={base} stroke={ink} strokeWidth={1.5} />
+            <Circle cx={x(time)} cy={y(here.altitude)} r={5} fill={SUN_COLOURS.arc} stroke={ink} strokeWidth={1.5} />
+            <SvgText x={2} y={12} fontSize={11} fontFamily={FONT.regular} fill={t.muted}>
+              {`Highest ${Math.round(day.apex.altitude)}° at ${formatTime(day.apex.time, tz)}`}
+            </SvgText>
+          </Svg>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  zoom: { position: 'absolute', right: 8, bottom: 8, gap: 6 },
+  zoomButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  key: { flexDirection: 'row', paddingHorizontal: 14, paddingVertical: 10 },
+  keyItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  play: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  track: { flex: 1, height: 44, justifyContent: 'center' },
+  rail: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  thumb: { position: 'absolute', width: 24, height: 24, borderRadius: 12, borderWidth: 3, top: 10 },
+});

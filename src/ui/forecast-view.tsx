@@ -94,7 +94,17 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
           <View style={styles.section}>
             <LightTimes light={day.light} dayStart={day.start} dayEnd={day.end} tz={tz} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <ToolButton label="Sun tracker" icon={<SunIcon size={44} />} />
+              <ToolButton
+                label="Sun tracker"
+                icon={<SunIcon size={44} />}
+                onPress={() =>
+                  forecast &&
+                  router.push({
+                    pathname: '/sun-tracker',
+                    params: { lat: forecast.latitude, lon: forecast.longitude, name: place?.name ?? '', day: day.key, tz },
+                  })
+                }
+              />
               <ToolButton label="Cloud map" icon={<CloudIcon size={44} color={t.text} />} />
             </View>
           </View>
@@ -277,14 +287,14 @@ function KeyLine({ colour, label, value }: { colour: string; label: string; valu
   );
 }
 
-function ToolButton({ label, icon }: { label: string; icon: React.ReactNode }) {
+function ToolButton({ label, icon, onPress }: { label: string; icon: React.ReactNode; onPress?: () => void }) {
   const t = useTheme();
   const [tapped, setTapped] = useState(false);
   return (
     <Pressable
-      onPress={() => setTapped(true)}
+      onPress={onPress ?? (() => setTapped(true))}
       accessibilityRole="button"
-      accessibilityLabel={`${label}, coming soon`}
+      accessibilityLabel={onPress ? label : `${label}, coming soon`}
       style={[styles.card, styles.tool, { backgroundColor: t.card }]}>
       {icon}
       <T w="semibold" style={{ fontSize: 14 }}>

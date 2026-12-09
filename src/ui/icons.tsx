@@ -243,3 +243,15 @@ export function CheckIcon({ size = 16, color, label }: P) {
     </Svg>
   );
 }
+
+/** Favourite: an outline heart, filled red when on (My places, Neil 2026-12-09). */
+export function HeartIcon({ size = 22, color, label, filled }: P & { filled?: boolean }) {
+  return (
+    <Svg {...base(size, label)} stroke={filled ? '#e0353b' : color} strokeWidth={2} strokeLinejoin="round">
+      <Path
+        d="M12 20.5s-7.5-4.6-9.2-9.6C1.6 7.4 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.4 0 5.6 3.4 4.4 6.9-1.7 5-9.2 9.6-9.2 9.6z"
+        fill={filled ? '#e0353b' : 'none'}
+      />
+    </Svg>
+  );
+}

@@ -5,6 +5,7 @@ import { cloudProp, CLOUD_LAYERS, HOURS_IN_DAY, type Bounds, type CloudLayer } f
 import { formatTime } from '@/lib/time';
 import { CloudMap } from '@/ui/map/cloud-map';
 import type { CloudMapCommand, MapView } from '@/ui/map/styles';
+import { useMapTouch } from '@/ui/page';
 import { T } from '@/ui/text';
 import { useTheme } from '@/ui/theme';
 
@@ -171,6 +172,7 @@ export function CloudMapPanel({
   const [size, setSize] = useState(0);
   const [command, setCommand] = useState<CloudMapCommand | null>(null);
   const colours = CLOUD_COLOURS[t.dark ? 'night' : 'day'];
+  const touch = useMapTouch();
   const send = (kind: CloudMapCommand['kind']) => setCommand((c) => ({ kind, n: (c?.n ?? 0) + 1 }));
 
   // Drawn bottom to top: high, mid, then low on top (as in the mock-up).
@@ -185,6 +187,7 @@ export function CloudMapPanel({
   return (
     <View
       onLayout={(e) => setSize(e.nativeEvent.layout.width)}
+      {...touch}
       style={{ width: '100%', aspectRatio: 1, backgroundColor: t.dark ? '#2a3545' : '#eceae4' }}
       accessibilityLabel="Map with forecast cloud layers. Drag to move, pinch to zoom.">
       {size > 0 && (

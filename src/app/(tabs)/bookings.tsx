@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { toBookings, type Booking } from '@/lib/bookings';
 import { formatDay, formatTime } from '@/lib/time';
+import { AlertToggles } from '@/ui/alert-prefs';
 import { CalendarConnect } from '@/ui/calendar-connect';
 import { refreshCalendar, startDemo, useCalendar } from '@/ui/calendar-store';
 import { Badge, HourDetail } from '@/ui/forecast-view';
@@ -13,6 +14,7 @@ import { NavMenuButton } from '@/ui/nav-menu';
 import { T } from '@/ui/text';
 import { PAGE_MAX_WIDTH, useTheme } from '@/ui/theme';
 import { useBookingWeather, type BookingWeather } from '@/ui/use-booking-scores';
+import { PageBg } from '@/ui/page';
 
 /** Calendar is read again when the screen opens, at most this often. */
 const STALE_MS = 15 * 60_000;
@@ -46,104 +48,117 @@ export default function BookingsScreen() {
   const updated = cal.updatedAt ? `Updated ${formatDay(cal.updatedAt, localTz())}, ${formatTime(cal.updatedAt, localTz())}` : null;
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={[styles.page, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 32 }]}
-      refreshControl={
-        cal.connected ? (
-          <RefreshControl
-            refreshing={cal.busy}
-            onRefresh={() => {
-              refreshCalendar(true);
-              reload();
-            }}
-            tintColor={t.muted}
-          />
-        ) : undefined
-      }>
-      <View style={styles.titleRow}>
-        <T w="bold" style={{ fontSize: 24 }} accessibilityRole="header">
-          My bookings
-        </T>
-        <NavMenuButton />
-      </View>
+    <PageBg>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.page, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 32 }]}
+        refreshControl={
+          cal.connected ? (
+            <RefreshControl
+              refreshing={cal.busy}
+              onRefresh={() => {
+                refreshCalendar(true);
+                reload();
+              }}
+              tintColor={t.muted}
+            />
+          ) : undefined
+        }
+      >
+        <View style={styles.titleRow}>
+          <T w="bold" style={{ fontSize: 24 }} accessibilityRole="header">
+            My bookings
+          </T>
+          <NavMenuButton />
+        </View>
 
-      <View style={[styles.card, { backgroundColor: t.card }]}>
-        <CalendarConnect />
-        {cal.connected && (
-          <View style={[styles.updatedRow, { borderTopColor: t.border }]}>
-            <T muted style={{ fontSize: 12, flex: 1 }}>
-              {cal.busy ? 'Reading your calendar…' : (updated ?? '')}
-            </T>
-            {!cal.demo && (
-              <Pressable
-                onPress={() => {
-                  refreshCalendar(true);
-                  reload();
-                }}
-                disabled={cal.busy}
-                accessibilityRole="button"
-                hitSlop={8}
-                style={{ minHeight: 32, justifyContent: 'center' }}>
-                <T w="semibold" style={{ fontSize: 13, color: t.accent }}>
-                  Refresh
-                </T>
-              </Pressable>
-            )}
-          </View>
-        )}
-      </View>
-
-      {cal.note && (
         <View style={[styles.card, { backgroundColor: t.card }]}>
-          <T style={{ fontSize: 13, lineHeight: 18 }}>{cal.note}</T>
-        </View>
-      )}
-
-      <View style={[styles.card, { backgroundColor: t.card, gap: 8 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <BellIcon size={24} color={t.text} />
-          <T w="bold" style={{ fontSize: 15, flex: 1 }}>
-            Weather alerts
-          </T>
-        </View>
-        <AlertLine label="48 hours before" sub="Heads-up on the weather for each shoot" />
-        <AlertLine label="24 hours before" sub="Full detail at your shoot start time" />
-        <T muted style={{ fontSize: 12 }}>
-          Coming in a later update.
-        </T>
-      </View>
-
-      {cal.connected ? (
-        <View style={{ gap: 8, paddingTop: 4 }}>
-          <T muted w="semibold" style={{ fontSize: 12, paddingHorizontal: 2, paddingVertical: 4 }}>
-            Upcoming shoots
-          </T>
-          {bookings.length === 0 && !cal.busy && (
-            <View style={[styles.card, { backgroundColor: t.card }]}>
-              <T style={{ fontSize: 14 }}>No upcoming shoots found in the next 60 days.</T>
+          <CalendarConnect />
+          {cal.connected && (
+            <View style={[styles.updatedRow, { borderTopColor: t.border }]}>
+              <T muted style={{ fontSize: 12, flex: 1 }}>
+                {cal.busy ? 'Reading your calendar…' : (updated ?? '')}
+              </T>
+              {!cal.demo && (
+                <Pressable
+                  onPress={() => {
+                    refreshCalendar(true);
+                    reload();
+                  }}
+                  disabled={cal.busy}
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  style={{ minHeight: 32, justifyContent: 'center' }}
+                >
+                  <T w="semibold" style={{ fontSize: 13, color: t.accent }}>
+                    Refresh
+                  </T>
+                </Pressable>
+              )}
             </View>
           )}
-          {bookings.length === 0 && cal.busy && <ActivityIndicator color={t.accent} style={{ marginTop: 16 }} />}
-          {bookings.map((b) => (
-            <BookingRow key={b.id} b={b} w={weather[b.id] ?? { status: 'loading' }} open={open === b.id} onToggle={() => setOpen(open === b.id ? null : b.id)} />
-          ))}
-          <T muted style={{ fontSize: 11, lineHeight: 15, paddingHorizontal: 2, paddingTop: 6 }}>
-            {hint(cal.filter, cal.selected.length)}
+        </View>
+
+        {cal.note && (
+          <View style={[styles.card, { backgroundColor: t.card }]}>
+            <T style={{ fontSize: 13, lineHeight: 18 }}>{cal.note}</T>
+          </View>
+        )}
+
+        <View style={[styles.card, { backgroundColor: t.card, gap: 8 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <BellIcon size={24} color={t.text} />
+            <T w="bold" style={{ fontSize: 15, flex: 1 }}>
+              Weather alerts
+            </T>
+          </View>
+          <T style={{ fontSize: 13, lineHeight: 18 }}>
+            Enable alerts to be notified about weather forecasts and changes that could impact your planned shoots.
+          </T>
+          <AlertToggles />
+          <T muted style={{ fontSize: 12 }}>
+            Your choices are saved now. The alerts themselves start in a later update.
           </T>
         </View>
-      ) : (
-        <View style={styles.empty}>
-          <CalendarIcon size={56} color={t.muted} />
-          <T w="semibold" style={{ fontSize: 15 }}>
-            No bookings yet
-          </T>
-          <T muted style={{ fontSize: 13, lineHeight: 18, textAlign: 'center' }}>
-            Connect your calendar above to see your shoots here with a forecast score for each. The app only reads your calendar, and never changes it.
-          </T>
-        </View>
-      )}
-    </ScrollView>
+
+        {cal.connected ? (
+          <View style={{ gap: 8, paddingTop: 4 }}>
+            <T muted w="semibold" style={{ fontSize: 12, paddingHorizontal: 2, paddingVertical: 4 }}>
+              Upcoming shoots
+            </T>
+            {bookings.length === 0 && !cal.busy && (
+              <View style={[styles.card, { backgroundColor: t.card }]}>
+                <T style={{ fontSize: 14 }}>No upcoming shoots found in the next 60 days.</T>
+              </View>
+            )}
+            {bookings.length === 0 && cal.busy && <ActivityIndicator color={t.accent} style={{ marginTop: 16 }} />}
+            {bookings.map((b) => (
+              <BookingRow
+                key={b.id}
+                b={b}
+                w={weather[b.id] ?? { status: 'loading' }}
+                open={open === b.id}
+                onToggle={() => setOpen(open === b.id ? null : b.id)}
+              />
+            ))}
+            <T muted style={{ fontSize: 11, lineHeight: 15, paddingHorizontal: 2, paddingTop: 6 }}>
+              {hint(cal.filter, cal.selected.length)}
+            </T>
+          </View>
+        ) : (
+          <View style={styles.empty}>
+            <CalendarIcon size={56} color={t.muted} />
+            <T w="semibold" style={{ fontSize: 15 }}>
+              No bookings yet
+            </T>
+            <T muted style={{ fontSize: 13, lineHeight: 18, textAlign: 'center' }}>
+              Connect your calendar above to see your shoots here with a forecast score for each. The app only reads your calendar, and
+              never changes it.
+            </T>
+          </View>
+        )}
+      </ScrollView>
+    </PageBg>
   );
 }
 
@@ -153,19 +168,6 @@ function hint(filter: string, calendars: number): string {
   const where = calendars === 1 ? 'your calendar' : `your ${calendars} ticked calendars`;
   const titles = filter.trim() ? `, titled "${filter.trim()} Client name"` : '';
   return `Shoots are events in ${where} that have a location${titles}. Change this in Settings. Tap a shoot to see the weather at its start time.`;
-}
-
-function AlertLine({ label, sub }: { label: string; sub: string }) {
-  return (
-    <View style={{ gap: 2, minHeight: 36, justifyContent: 'center' }}>
-      <T w="semibold" style={{ fontSize: 14 }}>
-        {label}
-      </T>
-      <T muted style={{ fontSize: 12 }}>
-        {sub}
-      </T>
-    </View>
-  );
 }
 
 function when(b: Booking, w: BookingWeather): string {

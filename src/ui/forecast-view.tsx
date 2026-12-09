@@ -1,18 +1,18 @@
-import { Link, router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Link, router, type Href } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { buildDays, type ForecastDay } from '@/lib/days';
-import {
-  brightnessSunLine,
-  cloudLine,
-  hourSummary,
-  rainLine,
-  temperatureLine,
-  visibilityLine,
-  windLine,
-} from '@/lib/describe';
+import { brightnessSunLine, cloudLine, hourSummary, rainLine, temperatureLine, visibilityLine, windLine } from '@/lib/describe';
 import { activeProvider } from '@/lib/providers';
 import { band, DRONE_DISCLAIMER, droneVerdict, word, type HourScore, type MainFactor } from '@/lib/score';
 import type { DayLight } from '@/lib/sun';
@@ -35,7 +35,12 @@ import {
   WindIcon,
 } from '@/ui/icons';
 import { T } from '@/ui/text';
-import { bandColours, C, droneColours, useTheme, useThemeToggle, type Theme, PAGE_MAX_WIDTH } from '@/ui/theme';
+import { bandColours, C, droneColours, useTheme, type Theme, PAGE_MAX_WIDTH } from '@/ui/theme';
+import { CloudMapView } from '@/ui/cloud-map-view';
+import { setCurrentPlace } from '@/ui/current-place';
+import { MapScrollLock, PageBg, useMapScrollLock } from '@/ui/page';
+import { SunTrackerPanel } from '@/ui/sun-tracker-panel';
+import { WEB_LAYOUT } from '@/ui/platform';
 import { useUnits } from '@/ui/units';
 import type { Forecast, SavedLocation } from '@/lib/types';
 import { formatTemp } from '@/lib/units';
@@ -43,6 +48,7 @@ import { BackIcon, ChevronIcon, SearchIcon } from '@/ui/icons';
 import { NavMenuButton } from '@/ui/nav-menu';
 
 const HOUR = 3600_000;
+const WEB = WEB_LAYOUT;
 
 export interface ForecastViewProps {
   place: SavedLocation | null;
@@ -64,97 +70,132 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
   const [dayIndex, setDayIndex] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
 
+  const [tool, setTool] = useState<'sun' | 'cloud' | null>(null);
+  const lock = useMapScrollLock();
+
   const days = useMemo(() => (forecast ? buildDays(forecast) : []), [forecast]);
   const day = days[Math.min(dayIndex, days.length - 1)];
   const tz = forecast?.timezone ?? 'Europe/London';
 
+  // The browser header shows the place being looked at (Neil, 2026-12-09).
+  useEffect(() => {
+    if (!place) return;
+    const href: Href =
+      kind === 'here'
+        ? '/'
+        : kind === 'saved'
+          ? `/place/${place.id}`
+          : { pathname: '/spot', params: { name: place.name, lat: place.latitude, lon: place.longitude } };
+    setCurrentPlace({ name: place.name, href });
+  }, [place, kind]);
+
+  const pick = (which: 'sun' | 'cloud') => setTool(tool === which ? null : which);
+
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={[styles.page, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}
-      refreshControl={<RefreshControl refreshing={loading && !!forecast} onRefresh={refresh} tintColor={t.muted} />}>
-      <Header name={place?.name ?? (kind === 'here' ? 'Finding you…' : 'Loading…')} kind={kind} />
+    <PageBg>
+      <MapScrollLock value={lock.setLocked}>
+        <ScrollView
+          scrollEnabled={lock.scrollEnabled}
+          style={{ flex: 1 }}
+          contentContainerStyle={[styles.page, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}
+          refreshControl={<RefreshControl refreshing={loading && !!forecast} onRefresh={refresh} tintColor={t.muted} />}
+        >
+          <Header name={place?.name ?? (kind === 'here' ? 'Finding you…' : 'Loading…')} kind={kind} />
 
-      {note && (
-        <View style={[styles.card, styles.note, { backgroundColor: t.card }]}>
-          <T style={{ fontSize: 13, lineHeight: 18 }}>{note}</T>
-        </View>
-      )}
-
-      {!forecast && loading && <ActivityIndicator color={t.accent} style={{ marginTop: 40 }} />}
-
-      {day && (
-        <>
-          <DayStrip
-            days={days}
-            selected={days.indexOf(day)}
-            tz={tz}
-            onPick={(i) => {
-              setDayIndex(i);
-              setOpen(null);
-            }}
-          />
-          <View style={styles.section}>
-            <LightTimes light={day.light} dayStart={day.start} dayEnd={day.end} tz={tz} />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <ToolButton
-                label="Sun tracker"
-                icon={<SunIcon size={44} />}
-                onPress={() =>
-                  forecast &&
-                  router.push({
-                    pathname: '/sun-tracker',
-                    params: { lat: forecast.latitude, lon: forecast.longitude, name: place?.name ?? '', day: day.key, tz },
-                  })
-                }
-              />
-              <ToolButton
-                label="Cloud map"
-                icon={<CloudIcon size={44} color={t.text} />}
-                onPress={() =>
-                  forecast &&
-                  router.push({
-                    pathname: '/cloud-map',
-                    params: { lat: forecast.latitude, lon: forecast.longitude, name: place?.name ?? '', day: day.key, tz },
-                  })
-                }
-              />
+          {note && (
+            <View style={[styles.card, styles.note, { backgroundColor: t.card }]}>
+              <T style={{ fontSize: 13, lineHeight: 18 }}>{note}</T>
             </View>
-          </View>
-          <View style={[styles.section, { gap: 6 }]}>
-            {day.hours.length === 0 && (
-              <View style={[styles.card, { backgroundColor: t.card, padding: 14 }]}>
-                <T muted style={{ fontSize: 14 }}>
-                  No more hours today. Pick another day above.
-                </T>
-              </View>
-            )}
-            {day.hours.map((h) => (
-              <HourRow
-                key={h.time}
-                h={h}
-                day={day}
-                tz={tz}
-                open={open === h.time}
-                onToggle={() => setOpen(open === h.time ? null : h.time)}
-              />
-            ))}
-          </View>
-        </>
-      )}
+          )}
 
-      <Link href="/credits" style={{ color: t.muted, fontSize: 12, textAlign: 'center', paddingVertical: 16 }}>
-        {activeProvider().attribution.text} (CC BY 4.0) · Data credits
-      </Link>
-    </ScrollView>
+          {!forecast && loading && <ActivityIndicator color={t.accent} style={{ marginTop: 40 }} />}
+
+          {day && (
+            <>
+              <DayStrip
+                days={days}
+                selected={days.indexOf(day)}
+                tz={tz}
+                onPick={(i) => {
+                  setDayIndex(i);
+                  setOpen(null);
+                }}
+              />
+              <View style={styles.section}>
+                <LightTimes light={day.light} dayStart={day.start} dayEnd={day.end} tz={tz} />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <ToolButton label="Sun tracker" icon={<SunIcon size={44} />} open={tool === 'sun'} onPress={() => pick('sun')} />
+                  <ToolButton
+                    label="Cloud map"
+                    icon={<CloudIcon size={44} color={t.text} />}
+                    open={tool === 'cloud'}
+                    onPress={() => pick('cloud')}
+                  />
+                </View>
+                {/* Opens in place, pushing the hours down; tap the button again to close (Neil, 2026-12-09). */}
+                {forecast && tool === 'sun' && (
+                  <SunTrackerPanel key={`sun-${day.key}`} lat={forecast.latitude} lon={forecast.longitude} dayKey={day.key} tz={tz} />
+                )}
+                {forecast && tool === 'cloud' && (
+                  <CloudMapView key={`cloud-${day.key}`} lat={forecast.latitude} lon={forecast.longitude} dayKey={day.key} tz={tz} />
+                )}
+                {tool && (
+                  <Pressable
+                    onPress={() => setTool(null)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Close the ${tool === 'sun' ? 'Sun tracker' : 'Cloud map'}`}
+                    style={styles.close}
+                  >
+                    <View style={{ transform: [{ rotate: '-90deg' }] }}>
+                      <ChevronIcon size={16} color={t.onBg} />
+                    </View>
+                    <T w="semibold" style={{ fontSize: 13, color: t.onBg }}>
+                      Close {tool === 'sun' ? 'Sun tracker' : 'Cloud map'}
+                    </T>
+                  </Pressable>
+                )}
+              </View>
+              <View style={[styles.section, { gap: 6 }]}>
+                {day.hours.length === 0 && (
+                  <View style={[styles.card, { backgroundColor: t.card, padding: 14 }]}>
+                    <T muted style={{ fontSize: 14 }}>
+                      No more hours today. Pick another day above.
+                    </T>
+                  </View>
+                )}
+                {day.hours.map((h) => (
+                  <HourRow
+                    key={h.time}
+                    h={h}
+                    day={day}
+                    tz={tz}
+                    open={open === h.time}
+                    onToggle={() => setOpen(open === h.time ? null : h.time)}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+
+          <Link href="/credits" style={{ color: t.muted, fontSize: 12, textAlign: 'center', paddingVertical: 16 }}>
+            {activeProvider().attribution.text} (CC BY 4.0) · Data credits
+          </Link>
+        </ScrollView>
+      </MapScrollLock>
+    </PageBg>
   );
 }
 
+/**
+ * Place name with "Your location", "Search again" or "My places" above it. The day/night button
+ * now lives only in Settings (and the browser header), to free up space (Neil, 2026-12-09). In the
+ * browser the place name is in the fixed header, so only the link line shows here.
+ */
 function Header({ name, kind }: { name: string; kind: ForecastViewProps['kind'] }) {
   const t = useTheme();
-  const toggle = useThemeToggle();
+  if (WEB && kind === 'here') return <View style={{ height: 4 }} />;
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, WEB && { paddingBottom: 12 }]}>
       <View style={{ flex: 1, gap: 2, marginRight: 12 }}>
         {kind === 'here' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -167,7 +208,8 @@ function Header({ name, kind }: { name: string; kind: ForecastViewProps['kind'] 
             accessibilityRole="button"
             accessibilityLabel="Search for another place"
             hitSlop={12}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 24 }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 24 }}
+          >
             <SearchIcon size={16} color={t.onBg} />
             <T style={{ fontSize: 14, color: t.onBg }}>Search again</T>
           </Pressable>
@@ -177,25 +219,19 @@ function Header({ name, kind }: { name: string; kind: ForecastViewProps['kind'] 
             accessibilityRole="button"
             accessibilityLabel="Back to My places"
             hitSlop={12}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 24 }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 24 }}
+          >
             <BackIcon size={16} color={t.onBg} />
             <T style={{ fontSize: 14, color: t.onBg }}>My places</T>
           </Pressable>
         )}
-        <T w="bold" style={{ fontSize: 24, lineHeight: 30, color: t.onBg }} numberOfLines={2}>
-          {name}
-        </T>
+        {!WEB && (
+          <T w="bold" style={{ fontSize: 24, lineHeight: 30, color: t.onBg }} numberOfLines={2}>
+            {name}
+          </T>
+        )}
       </View>
-      <Pressable
-        onPress={toggle}
-        accessibilityRole="button"
-        accessibilityLabel="Switch day or night theme"
-        style={[styles.themeButton, { borderColor: t.border, backgroundColor: t.card }]}>
-        {t.dark ? <SunIcon size={20} color={t.text} /> : <MoonIcon size={20} color={t.text} />}
-      </Pressable>
-      <View style={{ marginLeft: 8 }}>
-        <NavMenuButton />
-      </View>
+      <NavMenuButton />
     </View>
   );
 }
@@ -205,7 +241,8 @@ export function Badge({ score, size }: { score: number | null; size: number }) {
   return (
     <View
       accessibilityLabel={score === null ? 'No score' : `Score ${score} out of 10`}
-      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}
+    >
       <T w="bold" style={{ fontSize: 15, color: c.fg }}>
         {score ?? '–'}
       </T>
@@ -249,7 +286,8 @@ function DayStrip({ days, selected, tz, onPick }: { days: ForecastDay[]; selecte
         snapToInterval={step}
         decelerationRate="fast"
         scrollEventThrottle={32}
-        onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}>
+        onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}
+      >
         {days.map((d, i) => {
           const l = dayLabel(d.start + 12 * HOUR, tz);
           return (
@@ -259,7 +297,8 @@ function DayStrip({ days, selected, tz, onPick }: { days: ForecastDay[]; selecte
               accessibilityRole="button"
               accessibilityState={{ selected: i === selected }}
               accessibilityLabel={`${l.dow} ${l.num}, best score ${d.score ?? 'none'}`}
-              style={[styles.dayCell, { width: cellW, backgroundColor: t.card, borderColor: i === selected ? t.text : 'transparent' }]}>
+              style={[styles.dayCell, { width: cellW, backgroundColor: t.card, borderColor: i === selected ? t.text : 'transparent' }]}
+            >
               <T muted style={{ fontSize: 11 }}>
                 {i === 0 ? 'Today' : `${l.dow} ${l.num}`}
               </T>
@@ -273,7 +312,8 @@ function DayStrip({ days, selected, tz, onPick }: { days: ForecastDay[]; selecte
           onPress={page}
           accessibilityRole="button"
           accessibilityLabel={atEnd ? 'Back to the first days' : 'Show later days'}
-          style={[styles.stripArrow, { backgroundColor: t.card }]}>
+          style={[styles.stripArrow, { backgroundColor: t.card }]}
+        >
           <View style={atEnd ? { transform: [{ scaleX: -1 }] } : undefined}>
             <ChevronIcon size={22} color={t.text} />
           </View>
@@ -360,24 +400,25 @@ function KeyLine({ colour, label, value }: { colour: string; label: string; valu
   );
 }
 
-function ToolButton({ label, icon, onPress }: { label: string; icon: React.ReactNode; onPress?: () => void }) {
+function ToolButton({ label, icon, open, onPress }: { label: string; icon: React.ReactNode; open: boolean; onPress: () => void }) {
   const t = useTheme();
-  const [tapped, setTapped] = useState(false);
   return (
     <Pressable
-      onPress={onPress ?? (() => setTapped(true))}
+      onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={onPress ? label : `${label}, coming soon`}
-      style={[styles.card, styles.tool, { backgroundColor: t.card }]}>
+      accessibilityLabel={label}
+      accessibilityState={{ expanded: open }}
+      style={[styles.card, styles.tool, { backgroundColor: t.card, borderColor: open ? t.accent : 'transparent' }]}
+    >
       {icon}
-      <T w="semibold" style={{ fontSize: 14 }}>
-        {label}
-      </T>
-      {tapped && (
-        <T muted style={{ fontSize: 11 }}>
-          Coming in a later update
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <T w="semibold" style={{ fontSize: 14 }}>
+          {label}
         </T>
-      )}
+        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+          <ChevronIcon size={14} color={t.muted} />
+        </View>
+      </View>
     </Pressable>
   );
 }
@@ -407,11 +448,7 @@ function HourRow({ h, day, tz, open, onToggle }: { h: HourScore; day: ForecastDa
   const { units } = useUnits();
   return (
     <View style={[styles.card, { backgroundColor: t.card, overflow: 'hidden' }]}>
-      <Pressable
-        onPress={onToggle}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={styles.hourHeader}>
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.hourHeader}>
         <T w="semibold" style={{ fontSize: 15, width: 48 }}>
           {formatTime(h.time, tz)}
         </T>
@@ -494,7 +531,15 @@ export function HourDetail({ h, day, tz, title }: { h: HourScore; day: ForecastD
 const styles = StyleSheet.create({
   page: { paddingBottom: 24, maxWidth: PAGE_MAX_WIDTH, width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 20, paddingBottom: 20 },
-  themeButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  close: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 40,
+    alignSelf: 'center',
+    paddingHorizontal: 12,
+  },
   note: { marginHorizontal: 16, marginBottom: 8, padding: 12 },
   stripRow: { flexDirection: 'row', gap: GAP, paddingHorizontal: STRIP_PAD, paddingBottom: 12 },
   stripArrow: { width: ARROW_W, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
@@ -503,7 +548,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 14 },
   bar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tool: { flex: 1, paddingVertical: 16, paddingHorizontal: 14, alignItems: 'center', gap: 8, minHeight: 52 },
+  tool: { flex: 1, paddingVertical: 16, paddingHorizontal: 14, alignItems: 'center', gap: 8, minHeight: 52, borderWidth: 2 },
   hourHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingHorizontal: 14, minHeight: 56 },
   detail: { borderTopWidth: 1, paddingTop: 8, paddingBottom: 12, paddingHorizontal: 14, gap: 8 },
   overall: { borderTopWidth: 1, paddingTop: 8 },

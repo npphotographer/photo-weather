@@ -6,6 +6,10 @@ import { postcodeKind, searchPlaces, tidyPostcode } from '../src/lib/geocode';
 import { formatTemp, formatWind } from '../src/lib/units';
 import { temperatureLine, windLine } from '../src/lib/describe';
 import { moveItem } from '../src/lib/reorder';
+import type { SavedLocation } from '../src/lib/types';
+import { favouritesFirst, toggleFavourite } from '../src/lib/favourites';
+import { sunPathShapes } from '../src/lib/sun-path-geo';
+import { sunDay } from '../src/lib/sun-path';
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -90,4 +94,37 @@ test('reorder', () => {
   assert.deepEqual(moveItem(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd']);
   assert.deepEqual(moveItem(['a', 'b', 'c', 'd'], 3, 0), ['d', 'a', 'b', 'c']);
   assert.deepEqual(moveItem(['a', 'b'], 1, 5), ['a', 'b']);
+});
+
+
+const pl = (id: string, favourite?: boolean): SavedLocation => ({ id, name: id, latitude: 0, longitude: 0, createdAt: 0, favourite });
+
+test('favourites: up to three, kept at the top in their own order', () => {
+  let list = [pl('a'), pl('b'), pl('c'), pl('d'), pl('e')];
+  list = toggleFavourite(list, 'c').list;
+  list = toggleFavourite(list, 'e').list;
+  assert.deepEqual(list.map((p) => p.id), ['c', 'e', 'a', 'b', 'd']);
+  list = toggleFavourite(list, 'a').list;
+  const r = toggleFavourite(list, 'b');
+  assert.equal(r.full, true);
+  assert.equal(r.list, list);
+  list = toggleFavourite(list, 'e').list;
+  assert.deepEqual(list.map((p) => p.id), ['c', 'a', 'e', 'b', 'd']);
+  assert.deepEqual(favouritesFirst([pl('x'), pl('y', true), pl('z')]).map((p) => p.id), ['y', 'x', 'z']);
+});
+
+
+test('sun path shapes: drawn round the place, circle 39% of the map wide', () => {
+  const day = sunDay('2026-06-21', 'Europe/London', 51.5, -0.12);
+  const fc = sunPathShapes(day, day.apex.time, { latitude: 51.5, longitude: -0.12 }, 15, 400);
+  const place = fc.features.find((f) => f.properties?.k === 'place')!.geometry as GeoJSON.Point;
+  assert.ok(Math.abs(place.coordinates[0] + 0.12) < 1e-9 && Math.abs(place.coordinates[1] - 51.5) < 1e-9);
+  const ring = fc.features.find((f) => f.properties?.k === 'ring')!.geometry as GeoJSON.LineString;
+  // North point of the ring: 156 px above the place at zoom 15 (512 px world tiles).
+  const north = ring.coordinates[0];
+  const metresPerPx = (40075016.7 * Math.cos((51.5 * Math.PI) / 180)) / (512 * 2 ** 15);
+  const metres = ((north[1] - 51.5) * Math.PI * 6378137) / 180;
+  assert.ok(Math.abs(metres / metresPerPx - 156) < 2, String(metres / metresPerPx));
+  assert.ok(fc.features.some((f) => f.properties?.k === 'sun'));
+  assert.ok(fc.features.some((f) => f.properties?.k === 'golden'));
 });

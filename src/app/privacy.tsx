@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { Card } from '@/ui/coming-soon';
 import { T } from '@/ui/text';
 import { useTheme } from '@/ui/theme';
+import { PageBg } from '@/ui/page';
 
 const SECTIONS: { title: string; body: string }[] = [
   {
@@ -19,7 +20,7 @@ const SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: 'Your calendar (only if you connect it)',
-    body: 'With a calendar link, the app downloads your calendar straight from Google (or whoever holds it) to your phone. The link is kept on your device only, like a password, and is never sent anywhere else. With Google sign-in, the app asks Google for read-only access to your list of calendars and their events. Either way it never changes, adds or deletes anything, and the calendars you tick, your filter word and a copy of upcoming shoots stay on your device. The location of each shoot is sent to Postcodes.io or Open-Meteo to find it on the map and get its forecast, never the event title or anything else. Remove or Disconnect deletes the link and the copy on your device (and removes the app\'s access from your Google account).',
+    body: "With a calendar link, the app downloads your calendar straight from Google (or whoever holds it) to your phone. The link is kept on your device only, like a password, and is never sent anywhere else. With Google sign-in, the app asks Google for read-only access to your list of calendars and their events. Either way it never changes, adds or deletes anything, and the calendars you tick, your filter word and a copy of upcoming shoots stay on your device. The location of each shoot is sent to Postcodes.io or Open-Meteo to find it on the map and get its forecast, never the event title or anything else. Remove or Disconnect deletes the link and the copy on your device (and removes the app's access from your Google account).",
   },
   {
     title: 'No tracking',
@@ -30,16 +31,18 @@ const SECTIONS: { title: string; body: string }[] = [
 export default function PrivacyScreen() {
   const t = useTheme();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={styles.page}>
-      {SECTIONS.map((s) => (
-        <Card key={s.title} style={styles.card}>
-          <T w="bold" style={{ fontSize: 16 }}>
-            {s.title}
-          </T>
-          <T style={{ fontSize: 14, lineHeight: 20 }}>{s.body}</T>
-        </Card>
-      ))}
-    </ScrollView>
+    <PageBg>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.page}>
+        {SECTIONS.map((s) => (
+          <Card key={s.title} style={styles.card}>
+            <T w="bold" style={{ fontSize: 16 }}>
+              {s.title}
+            </T>
+            <T style={{ fontSize: 14, lineHeight: 20 }}>{s.body}</T>
+          </Card>
+        ))}
+      </ScrollView>
+    </PageBg>
   );
 }
 

@@ -5,12 +5,16 @@ import { useColorScheme } from 'react-native';
 import type { Band, DroneLevel } from '@/lib/score';
 
 /**
- * Day = soft apricot ("we want the sunshine"), night = midnight blue: both chosen by Neil on
- * 2026-12-09, replacing the grey day and charcoal night of the first mock-ups.
+ * Day = warm apricot ("we want the sunshine"), night = midnight blue: both chosen by Neil on
+ * 2026-12-09, replacing the grey day and charcoal night of the first mock-ups. Neil (2026-12-09,
+ * later): the day background should sit closer to the welcome page's slate-to-orange sky, so it
+ * is a soft gradient from a pale warm slate at the top to apricot orange at the bottom.
  */
 const day = {
   dark: false,
-  bg: '#efd6bb',
+  bg: '#e2c6ab',
+  /** Top-to-bottom page background (drawn by PageBg); null = plain `bg`. */
+  gradient: ['#d2c9c3', '#e3c6aa', '#ecb27c'] as readonly string[] | null,
   onBg: '#2b1c10',
   card: 'rgba(255,250,244,0.62)',
   cardSolid: '#f8eadb',
@@ -25,6 +29,7 @@ const day = {
 const night: typeof day = {
   dark: true,
   bg: '#0f1a33',
+  gradient: null,
   onBg: '#eaf0fa',
   card: 'rgba(3,8,22,0.45)',
   cardSolid: '#0a1326',

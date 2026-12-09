@@ -1,19 +1,21 @@
 import { router, usePathname, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { WEB_LAYOUT } from './platform';
 import { T } from './text';
 import { useTheme } from './theme';
 
 /**
- * Neil (2026-12-09): the phone app uses a top-right menu beside the day/night button instead of
- * bottom tabs. The web version keeps the bottom tabs.
+ * Neil (2026-12-09): the phone app uses a top-right menu instead of bottom tabs. The browser
+ * version has a fixed header at the top instead (src/ui/web-header.tsx), so pages show no menu
+ * button there.
  */
-export const USE_MENU = Platform.OS !== 'web';
+export const USE_MENU = !WEB_LAYOUT;
 
-const ITEMS: { label: string; href: Href; match: (p: string) => boolean }[] = [
+export const NAV_ITEMS: { label: string; href: Href; match: (p: string) => boolean }[] = [
   { label: 'Forecast', href: '/', match: (p) => p === '/' },
   { label: 'My places', href: '/places', match: (p) => p.startsWith('/places') || p.startsWith('/place/') },
   { label: 'My bookings', href: '/bookings', match: (p) => p.startsWith('/bookings') },
@@ -21,12 +23,12 @@ const ITEMS: { label: string; href: Href; match: (p: string) => boolean }[] = [
 ];
 
 /** Round menu button (same size as the theme button). Renders nothing on the web. */
-export function NavMenuButton() {
+export function NavMenuButton({ force, plain }: { force?: boolean; plain?: boolean } = {}) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  if (!USE_MENU) return null;
+  if (!USE_MENU && !force) return null;
 
   const go = (href: Href) => {
     setOpen(false);
@@ -41,7 +43,7 @@ export function NavMenuButton() {
         accessibilityRole="button"
         accessibilityLabel="Menu"
         accessibilityState={{ expanded: open }}
-        style={[styles.button, { borderColor: t.border, backgroundColor: t.card }]}>
+        style={[styles.button, plain ? { borderColor: 'transparent' } : { borderColor: t.border, backgroundColor: t.card }]}>
         <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={t.text} strokeWidth={2.2}>
           <Path d="M4 7h16M4 12h16M4 17h16" />
         </Svg>
@@ -51,7 +53,7 @@ export function NavMenuButton() {
         <View
           accessibilityRole="menu"
           style={[styles.menu, { top: insets.top + 64, backgroundColor: t.dark ? '#26292e' : '#ffffff' }]}>
-          {ITEMS.map((it) => {
+          {NAV_ITEMS.map((it) => {
             const on = it.match(path);
             return (
               <Pressable

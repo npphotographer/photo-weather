@@ -7,6 +7,7 @@ import { buildDays, type ForecastDay } from '@/lib/days';
 import {
   brightnessSunLine,
   cloudLine,
+  hourSummary,
   rainLine,
   temperatureLine,
   visibilityLine,
@@ -87,7 +88,7 @@ export default function ForecastScreen() {
             {day.hours.length === 0 && (
               <View style={[styles.card, { backgroundColor: t.card, padding: 14 }]}>
                 <T muted style={{ fontSize: 14 }}>
-                  No more daylight today. Pick another day above.
+                  No more hours today. Pick another day above.
                 </T>
               </View>
             )}
@@ -119,10 +120,10 @@ function Header({ name }: { name: string }) {
     <View style={styles.header}>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <PinIcon color={t.onBg} />
-          <T style={{ fontSize: 12, color: t.onBg }}>Your location</T>
+          <PinIcon size={16} color={t.onBg} />
+          <T style={{ fontSize: 14, color: t.onBg }}>Your location</T>
         </View>
-        <T w="bold" style={{ fontSize: 24, color: t.onBg }} numberOfLines={1}>
+        <T w="bold" style={{ fontSize: 30, lineHeight: 36, color: t.onBg }} numberOfLines={1}>
           {name}
         </T>
       </View>
@@ -284,6 +285,8 @@ function MainIcon({ main, t }: { main: MainFactor; t: Theme }) {
       return <RainIcon size={size} label="Rain lowers the score" />;
     case 'twilight':
       return <TwilightIcon size={size} label="Twilight" />;
+    case 'night':
+      return <MoonIcon size={size} color={t.muted} label="Clear night" />;
   }
 }
 
@@ -300,7 +303,9 @@ function HourRow({ h, day, tz, open, onToggle }: { h: HourScore; day: ForecastDa
           {formatTime(h.time, tz)}
         </T>
         <Badge score={h.score} size={36} />
-        <View style={{ flex: 1 }} />
+        <T muted style={{ flex: 1, fontSize: 13, textAlign: 'right' }} numberOfLines={1}>
+          {hourSummary(h)}
+        </T>
         <MainIcon main={h.main} t={t} />
         <T w="semibold" style={{ fontSize: 14, width: 34, textAlign: 'right' }}>
           {Math.round(h.point.temperature)}°
@@ -368,7 +373,7 @@ function HourDetail({ h, day, tz }: { h: HourScore; day: ForecastDay; tz: string
 
 const styles = StyleSheet.create({
   page: { paddingBottom: 24, maxWidth: 560, width: '100%', alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 20, paddingBottom: 10 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 20, paddingBottom: 20 },
   themeButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   note: { marginHorizontal: 16, marginBottom: 8, padding: 12 },
   strip: { gap: 8, paddingHorizontal: 20, paddingBottom: 12 },

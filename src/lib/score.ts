@@ -17,7 +17,7 @@ const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The one thing shown on an hour's header: what lowers the score most, or what makes it good. */
-export type MainFactor = 'sun' | 'bright' | 'cloud' | 'dull' | 'rain' | 'twilight';
+export type MainFactor = 'sun' | 'bright' | 'cloud' | 'dull' | 'rain' | 'twilight' | 'night';
 
 export type Band = 'good' | 'fair' | 'poor';
 export type Word = 'Excellent' | 'Good' | 'Fair' | 'Poor';
@@ -87,7 +87,7 @@ export function lightQuality(l: Light): number {
   return lerp(0.851, 0.94, (s - 0.15) / 0.6);
 }
 
-/** Light quality around sunrise and sunset, when brightness can't be judged: a clear sky is what matters. */
+/** Around sunrise, sunset and at night, brightness can't be judged: a clear sky is what matters. */
 function twilightQuality(p: HourlyPoint): number {
   return (1 - (0.7 * p.cloudLow) / 100) * (1 - (0.3 * p.cloudMid) / 100);
 }
@@ -96,6 +96,7 @@ export function scoreHour(p: HourlyPoint, lat: number, lon: number): HourScore {
   const mid = sunPosition(p.time + HOUR / 2, lat, lon);
   const light = hourLight(p, lat, lon);
   const twilight = mid.altitude < 2;
+  const night = mid.altitude < -6;
   const q = twilight ? twilightQuality(p) : lightQuality(light);
   const r = rainFactor(p);
   const score = Math.round(clamp(q * r) * 10);
@@ -105,7 +106,7 @@ export function scoreHour(p: HourlyPoint, lat: number, lon: number): HourScore {
   let main: MainFactor;
   // A wet hour always shows rain: it is the fact that matters most.
   if (isWet(p) || (rainLoss > 0.1 && rainLoss >= lightLoss)) main = 'rain';
-  else if (twilight) main = lightLoss > 0.3 ? 'cloud' : 'twilight';
+  else if (twilight) main = lightLoss > 0.3 ? 'cloud' : night ? 'night' : 'twilight';
   else if (lightLoss <= 0.15) main = light.sunshine >= 0.5 ? 'sun' : 'bright';
   else if (light.sunshine > 0.15) main = 'cloud';
   else main = light.brightness >= 0.6 ? 'bright' : 'dull';
@@ -113,7 +114,7 @@ export function scoreHour(p: HourlyPoint, lat: number, lon: number): HourScore {
   return { time: p.time, score, main, light, sunAltitude: mid.altitude, sunAzimuth: mid.azimuth, point: p };
 }
 
-/** Hours worth showing: any part of the hour from the start of morning blue hour to the end of evening blue hour. */
+/** True when any part of the hour is between the start of morning blue hour and the end of evening blue hour. */
 export function isPhotoHour(time: number, lat: number, lon: number): boolean {
   const a = sunPosition(time, lat, lon).altitude;
   const b = sunPosition(time + HOUR, lat, lon).altitude;

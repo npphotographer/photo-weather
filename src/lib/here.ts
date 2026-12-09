@@ -64,3 +64,19 @@ export async function placeName(latitude: number, longitude: number): Promise<st
   }
   return 'Current location';
 }
+
+/** A name for a pin dropped on the map: nearest UK place, the phone's own lookup, or the coordinates. */
+export async function pinName(latitude: number, longitude: number): Promise<string> {
+  const uk = await ukPlaceName(latitude, longitude);
+  if (uk) return uk;
+  if (Platform.OS !== 'web') {
+    try {
+      const [a] = await Location.reverseGeocodeAsync({ latitude, longitude });
+      const name = a?.city ?? a?.subregion ?? a?.district ?? a?.region;
+      if (name) return name;
+    } catch {
+      // fall through
+    }
+  }
+  return `Pin ${latitude.toFixed(3)}, ${longitude.toFixed(3)}`;
+}

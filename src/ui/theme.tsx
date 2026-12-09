@@ -62,9 +62,10 @@ const KEY = 'pw.theme.v1';
 interface ThemeState {
   t: Theme;
   toggle: () => void;
+  setNight: (night: boolean) => void;
 }
 
-const Ctx = createContext<ThemeState>({ t: day, toggle: () => {} });
+const Ctx = createContext<ThemeState>({ t: day, toggle: () => {}, setNight: () => {} });
 
 /** One day/night theme for every screen. Starts from the phone's setting; the toggle is remembered. */
 export function ThemeRoot({ children }: { children: ReactNode }) {
@@ -76,12 +77,13 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
     });
   }, []);
   const isNight = choice ? choice === 'night' : system === 'dark';
-  const toggle = () => {
-    const next = isNight ? 'day' : 'night';
+  const setNight = (n: boolean) => {
+    const next = n ? 'night' : 'day';
     setChoice(next);
     AsyncStorage.setItem(KEY, next);
   };
-  return <Ctx.Provider value={{ t: isNight ? night : day, toggle }}>{children}</Ctx.Provider>;
+  const toggle = () => setNight(!isNight);
+  return <Ctx.Provider value={{ t: isNight ? night : day, toggle, setNight }}>{children}</Ctx.Provider>;
 }
 
 export function useTheme(): Theme {
@@ -90,4 +92,9 @@ export function useTheme(): Theme {
 
 export function useThemeToggle(): () => void {
   return useContext(Ctx).toggle;
+}
+
+/** Sets the theme directly (the Day / Night choice in Settings). */
+export function useSetNight(): (night: boolean) => void {
+  return useContext(Ctx).setNight;
 }

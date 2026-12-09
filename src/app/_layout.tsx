@@ -10,13 +10,16 @@ import { StatusBar } from 'expo-status-bar';
 
 import { FONT } from '@/ui/text';
 import { ThemeRoot, useTheme } from '@/ui/theme';
+import { UnitsRoot } from '@/ui/units';
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   if (!loaded && !error) return null;
   return (
     <ThemeRoot>
-      <Navigation />
+      <UnitsRoot>
+        <Navigation />
+      </UnitsRoot>
     </ThemeRoot>
   );
 }
@@ -33,7 +36,10 @@ function Navigation() {
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: FONT.bold } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="place/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="pick-on-map" options={{ title: 'Search by map' }} />
         <Stack.Screen name="credits" options={{ title: 'Data sources and credits' }} />
+        <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
       </Stack>
     </ThemeProvider>
   );

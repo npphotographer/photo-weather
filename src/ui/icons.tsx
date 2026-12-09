@@ -143,3 +143,76 @@ export function PinIcon({ size = 14, color, label }: P) {
     </Svg>
   );
 }
+
+export function BackIcon({ size = 16, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={2.2}>
+      <Path d="M15 6l-6 6 6 6" />
+    </Svg>
+  );
+}
+
+export function ChevronIcon({ size = 16, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={2}>
+      <Path d="M9 6l6 6-6 6" />
+    </Svg>
+  );
+}
+
+export function PlusIcon({ size = 20, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={2.2}>
+      <Path d="M12 5v14M5 12h14" />
+    </Svg>
+  );
+}
+
+export function SearchIcon({ size = 18, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={2}>
+      <Circle cx="11" cy="11" r="7" />
+      <Path d="M20 20l-4-4" />
+    </Svg>
+  );
+}
+
+export function MapIcon({ size = 18, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={2}>
+      <Path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" />
+      <Path d="M9 4v14M15 6v14" />
+    </Svg>
+  );
+}
+
+export function GripIcon({ size = 18, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} fill={color}>
+      <Circle cx="9" cy="6" r="1.6" />
+      <Circle cx="15" cy="6" r="1.6" />
+      <Circle cx="9" cy="12" r="1.6" />
+      <Circle cx="15" cy="12" r="1.6" />
+      <Circle cx="9" cy="18" r="1.6" />
+      <Circle cx="15" cy="18" r="1.6" />
+    </Svg>
+  );
+}
+
+export function CalendarIcon({ size = 24, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={1.8}>
+      <Rect x="3" y="5" width="18" height="16" rx="2" />
+      <Path d="M3 10h18M8 3v4M16 3v4" />
+    </Svg>
+  );
+}
+
+export function BellIcon({ size = 24, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={1.8}>
+      <Path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" />
+      <Path d="M10 21h4" />
+    </Svg>
+  );
+}

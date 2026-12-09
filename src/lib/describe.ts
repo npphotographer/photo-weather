@@ -2,6 +2,7 @@ import { brightnessWord } from './light';
 import { cloudBase, isWet, rainChance, rainIntensity, type HourScore } from './score';
 import { formatClock } from './time';
 import type { HourlyPoint } from './types';
+import { DEFAULT_UNITS, formatTemp, formatWind, type Units } from './units';
 
 /**
  * The one-line, plain-English detail lines shown when an hour is opened.
@@ -84,10 +85,10 @@ export function windWord(mph: number): string {
   return 'gale';
 }
 
-export function windLine(p: HourlyPoint): string {
+export function windLine(p: HourlyPoint, units: Units = DEFAULT_UNITS): string {
   const gust = Math.round(p.windGust);
   const base = cap(windWord(p.windSpeed));
-  return gust >= 10 && gust >= p.windSpeed + 5 ? `${base}, gusting to ${gust} mph` : base;
+  return gust >= 10 && gust >= p.windSpeed + 5 ? `${base}, gusting to ${formatWind(p.windGust, units.wind)}` : base;
 }
 
 /** Met Office visibility scale, with the likely cause when it is reduced. */
@@ -105,10 +106,11 @@ export function visibilityLine(p: HourlyPoint): string {
   return 'Excellent, very clear views into the distance';
 }
 
-export function temperatureLine(p: HourlyPoint): string {
+export function temperatureLine(p: HourlyPoint, units: Units = DEFAULT_UNITS): string {
   const t = Math.round(p.temperature);
   const f = p.apparentTemperature == null ? null : Math.round(p.apparentTemperature);
-  return f != null && Math.abs(f - t) >= 2 ? `${t}°, but feels like ${f}°` : `${t}°`;
+  const show = (c: number) => formatTemp(c, units.temp);
+  return f != null && Math.abs(f - t) >= 2 ? `${show(p.temperature)}, but feels like ${show(p.apparentTemperature!)}` : show(p.temperature);
 }
 
 /** One or two words for an hour's header, next to its icon: "Sunny", "Gloomy", "Light rain", "Clear night". */

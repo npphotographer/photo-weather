@@ -105,7 +105,17 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
                   })
                 }
               />
-              <ToolButton label="Cloud map" icon={<CloudIcon size={44} color={t.text} />} />
+              <ToolButton
+                label="Cloud map"
+                icon={<CloudIcon size={44} color={t.text} />}
+                onPress={() =>
+                  forecast &&
+                  router.push({
+                    pathname: '/cloud-map',
+                    params: { lat: forecast.latitude, lon: forecast.longitude, name: place?.name ?? '', day: day.key, tz },
+                  })
+                }
+              />
             </View>
           </View>
           <View style={[styles.section, { gap: 6 }]}>

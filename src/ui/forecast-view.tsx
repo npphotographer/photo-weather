@@ -1,6 +1,6 @@
 import { Link, router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { buildDays, type ForecastDay } from '@/lib/days';
@@ -39,7 +39,7 @@ import { bandColours, C, droneColours, useTheme, useThemeToggle, type Theme, PAG
 import { useUnits } from '@/ui/units';
 import type { Forecast, SavedLocation } from '@/lib/types';
 import { formatTemp } from '@/lib/units';
-import { BackIcon } from '@/ui/icons';
+import { BackIcon, ChevronIcon } from '@/ui/icons';
 import { NavMenuButton } from '@/ui/nav-menu';
 
 const HOUR = 3600_000;
@@ -190,30 +190,80 @@ function Badge({ score, size }: { score: number | null; size: number }) {
   );
 }
 
+/**
+ * The 15-day strip. Only whole days show: the space a cut-off day would take holds an arrow
+ * instead (Neil, 2026-12-09), which scrolls on a page of days, and turns round at the end.
+ */
 function DayStrip({ days, selected, tz, onPick }: { days: ForecastDay[]; selected: number; tz: string; onPick: (i: number) => void }) {
   const t = useTheme();
+  const scroller = useRef<ScrollViewInstance>(null);
+  const [width, setWidth] = useState(0);
+  const [x, setX] = useState(0);
+
+  // Fit a whole number of days beside the arrow, stretching them slightly to fill the row.
+  const avail = Math.max(0, width - STRIP_PAD * 2 - ARROW_W - GAP);
+  const fit = Math.max(1, Math.floor((avail + GAP) / (DAY_MIN + GAP)));
+  const all = fit >= days.length;
+  const shown = all ? days.length : fit;
+  const cellW = all ? DAY_MIN : (avail - (shown - 1) * GAP) / shown;
+  const step = cellW + GAP;
+  const maxX = Math.max(0, days.length * step - GAP - avail);
+  const atEnd = x >= maxX - 2;
+
+  const page = () => {
+    const to = atEnd ? 0 : Math.min(maxX, Math.round((x + shown * step) / step) * step);
+    scroller.current?.scrollTo({ x: to, animated: true });
+  };
+
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-      {days.map((d, i) => {
-        const l = dayLabel(d.start + 12 * HOUR, tz);
-        return (
-          <Pressable
-            key={d.key}
-            onPress={() => onPick(i)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: i === selected }}
-            accessibilityLabel={`${l.dow} ${l.num}, best score ${d.score ?? 'none'}`}
-            style={[styles.dayCell, { backgroundColor: t.card, borderColor: i === selected ? t.text : 'transparent' }]}>
-            <T muted style={{ fontSize: 11 }}>
-              {i === 0 ? 'Today' : `${l.dow} ${l.num}`}
-            </T>
-            <Badge score={d.score} size={34} />
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <View style={styles.stripRow} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <ScrollView
+        ref={scroller}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={all || !width ? undefined : { width: avail, flexGrow: 0 }}
+        contentContainerStyle={{ gap: GAP }}
+        snapToInterval={step}
+        decelerationRate="fast"
+        scrollEventThrottle={32}
+        onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}>
+        {days.map((d, i) => {
+          const l = dayLabel(d.start + 12 * HOUR, tz);
+          return (
+            <Pressable
+              key={d.key}
+              onPress={() => onPick(i)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: i === selected }}
+              accessibilityLabel={`${l.dow} ${l.num}, best score ${d.score ?? 'none'}`}
+              style={[styles.dayCell, { width: cellW, backgroundColor: t.card, borderColor: i === selected ? t.text : 'transparent' }]}>
+              <T muted style={{ fontSize: 11 }}>
+                {i === 0 ? 'Today' : `${l.dow} ${l.num}`}
+              </T>
+              <Badge score={d.score} size={34} />
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {!all && width > 0 && (
+        <Pressable
+          onPress={page}
+          accessibilityRole="button"
+          accessibilityLabel={atEnd ? 'Back to the first days' : 'Show later days'}
+          style={[styles.stripArrow, { backgroundColor: t.card }]}>
+          <View style={atEnd ? { transform: [{ scaleX: -1 }] } : undefined}>
+            <ChevronIcon size={22} color={t.text} />
+          </View>
+        </Pressable>
+      )}
+    </View>
   );
 }
+
+const STRIP_PAD = 20;
+const GAP = 8;
+const DAY_MIN = 54;
+const ARROW_W = 36;
 
 /** Colour-coded bar of the whole day plus sunrise/sunset with golden and blue hour times. */
 function LightTimes({ light, dayStart, dayEnd, tz }: { light: DayLight; dayStart: number; dayEnd: number; tz: string }) {
@@ -417,8 +467,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 20, paddingBottom: 20 },
   themeButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   note: { marginHorizontal: 16, marginBottom: 8, padding: 12 },
-  strip: { gap: 8, paddingHorizontal: 20, paddingBottom: 12 },
-  dayCell: { width: 58, paddingVertical: 8, borderRadius: 12, borderWidth: 2, alignItems: 'center', gap: 4 },
+  stripRow: { flexDirection: 'row', gap: GAP, paddingHorizontal: STRIP_PAD, paddingBottom: 12 },
+  stripArrow: { width: ARROW_W, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  dayCell: { paddingVertical: 8, borderRadius: 12, borderWidth: 2, alignItems: 'center', gap: 4 },
   section: { paddingHorizontal: 16, paddingVertical: 4, gap: 8 },
   card: { borderRadius: 14 },
   bar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden' },

@@ -226,3 +226,20 @@ export function BellIcon({ size = 24, color, label }: P) {
     </Svg>
   );
 }
+
+export function ClockIcon({ size = 14, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={2}>
+      <Circle cx="12" cy="12" r="9" />
+      <Path d="M12 7v5l3 2" />
+    </Svg>
+  );
+}
+
+export function CheckIcon({ size = 16, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={3}>
+      <Path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Svg>
+  );
+}

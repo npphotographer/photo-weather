@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { PanResponder, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { arcPieces, circlePath, HORIZON, onCircle, STEP, type PathPoint, type SunDay } from '@/lib/sun-path';
@@ -148,7 +148,10 @@ function ZoomButton({ label, sign, onPress }: { label: string; sign: string; onP
   );
 }
 
-/** Four-item key: Golden, Blue, Sunrise, Sunset, stacked one per line (Neil, 2026-12-09). */
+/**
+ * Four-item key: Golden, Blue, Sunrise, Sunset. One line in the phone app, stacked one per
+ * line in the browser (Neil, 2026-12-09).
+ */
 export function SunKey() {
   const items: { label: string; colour: string; dashed?: boolean }[] = [
     { label: 'Golden', colour: SUN_COLOURS.golden },
@@ -157,7 +160,7 @@ export function SunKey() {
     { label: 'Sunset', colour: SUN_COLOURS.sunset, dashed: true },
   ];
   return (
-    <View style={styles.key}>
+    <View style={[styles.key, KEY_ONE_LINE && styles.keyRow]}>
       {items.map((k) => (
         <View key={k.label} style={styles.keyItem}>
           {k.dashed ? (
@@ -182,6 +185,9 @@ export function SunKey() {
     </View>
   );
 }
+
+/** The phone app keeps the key on one line; the browser stacks it. */
+const KEY_ONE_LINE = Platform.OS !== 'web';
 
 /** Time slider: drag the handle, or Play to watch the sun move across the day. */
 export function TimeSlider({ day, time, tz, onChange }: { day: SunDay; time: number; tz: string; onChange: (time: number) => void }) {
@@ -371,6 +377,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   key: { paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
+  keyRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 },
   keyItem: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -18,8 +18,12 @@ const SECTIONS: { title: string; body: string }[] = [
     body: 'To get forecasts, the position of a place (never your name or any ID) is sent to Open-Meteo. Place searches and positions for UK place names go to Postcodes.io; other place searches go to Open-Meteo. Maps are loaded from OpenFreeMap. These services see your internet address, as every website does.',
   },
   {
+    title: 'Google Calendar (only if you connect it)',
+    body: 'The app asks Google for read-only access to your list of calendars and their events. It never changes, adds or deletes anything. Events are read straight from Google to your phone or browser; the calendars you tick, your filter word and a copy of upcoming shoots are kept on your device only. The location of each shoot is sent to Postcodes.io or Open-Meteo to find it on the map and get its forecast, never the event title or anything else. Disconnect removes the app\'s access from your Google account and deletes the copy on your device.',
+  },
+  {
     title: 'No tracking',
-    body: 'No adverts, no analytics and no tracking. Calendar connection and weather alerts will come in later updates, and this page will say exactly what they use before you turn them on.',
+    body: 'No adverts, no analytics and no tracking. Weather alerts will come in a later update, and this page will say exactly what they use before you turn them on.',
   },
 ];
 

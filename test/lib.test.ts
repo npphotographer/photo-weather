@@ -186,11 +186,17 @@ test('rain line gives chance, strength, start time and length', () => {
 test('15 days build with each day scored by its best hour', () => {
   const start = Date.UTC(2026, 11, 9, 0);
   const hours: HourlyPoint[] = [];
-  for (let i = 0; i < 15 * 24; i++) hours.push(hour(start + i * 3600_000, i % 24 === 12 ? {} : { cloudLow: 100, cloudTotal: 100 }));
+  for (let i = 0; i < 15 * 24; i++) hours.push(hour(start + i * 3600_000, i % 24 === 12 || i % 24 === 0 ? {} : { cloudLow: 100, cloudTotal: 100 }));
   const days = buildDays({ providerId: 'x', latitude: LONDON.lat, longitude: LONDON.lon, timezone: 'Europe/London', fetchedAt: 0, hours }, start);
   assert.equal(days.length, 15);
+  // A clear midnight doesn't count towards the day's score: only daylight does.
+  const cloudyDay = buildDays({ providerId: 'x', latitude: LONDON.lat, longitude: LONDON.lon, timezone: 'Europe/London', fetchedAt: 0, hours: hours.map((p, i) => (i % 24 === 12 ? { ...p, cloudLow: 100, cloudTotal: 100 } : p)) }, start);
+  assert.ok(cloudyDay[3].score! < 10, `cloudy day ${cloudyDay[3].score}`);
   assert.equal(days[3].score, 10);
   assert.ok(days[3].hours.every((h) => h.time >= days[3].start && h.time < days[3].end));
-  // December in London: roughly 07:00 to 17:00 including blue hour.
-  assert.ok(days[3].hours.length >= 9 && days[3].hours.length <= 12, `hours ${days[3].hours.length}`);
+  // Every hour of the day is shown, night included.
+  assert.equal(days[3].hours.length, 24);
+  const midnight = days[3].hours[0];
+  assert.equal(midnight.main, 'night');
+  assert.equal(brightnessSunLine(midnight), 'Dark: night');
 });

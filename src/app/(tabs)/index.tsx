@@ -87,7 +87,7 @@ export default function ForecastScreen() {
             {day.hours.length === 0 && (
               <View style={[styles.card, { backgroundColor: t.card, padding: 14 }]}>
                 <T muted style={{ fontSize: 14 }}>
-                  No more daylight today. Pick another day above.
+                  No more hours today. Pick another day above.
                 </T>
               </View>
             )}
@@ -284,6 +284,8 @@ function MainIcon({ main, t }: { main: MainFactor; t: Theme }) {
       return <RainIcon size={size} label="Rain lowers the score" />;
     case 'twilight':
       return <TwilightIcon size={size} label="Twilight" />;
+    case 'night':
+      return <MoonIcon size={size} color={t.muted} label="Clear night" />;
   }
 }
 

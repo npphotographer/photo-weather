@@ -33,6 +33,7 @@ export function compassWord(bearing: number): string {
 
 export function brightnessSunLine(h: HourScore): string {
   const alt = Math.round(h.sunAltitude);
+  if (h.sunAltitude < -6) return 'Dark: night';
   if (h.sunAltitude < -4) return 'Sun below the horizon: blue hour';
   if (h.sunAltitude < 0) return `Sun just below the horizon in the ${compassWord(h.sunAzimuth)}`;
   const w = brightnessWord(h.light);

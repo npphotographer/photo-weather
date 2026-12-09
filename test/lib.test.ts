@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { buildOpenMeteoUrl, parseOpenMeteo } from '../src/lib/providers/open-meteo';
 import { buildDays } from '../src/lib/days';
-import { cloudLine, rainLine, temperatureLine, visibilityLine, windLine, brightnessSunLine } from '../src/lib/describe';
+import { cloudLine, hourSummary, rainLine, temperatureLine, visibilityLine, windLine, brightnessSunLine } from '../src/lib/describe';
 import { clearSkyHour } from '../src/lib/light';
 import { droneVerdict, scoreHour, word } from '../src/lib/score';
 import { dayLight, sunPosition } from '../src/lib/sun';
@@ -168,6 +168,15 @@ test('detail lines read as agreed', () => {
   assert.equal(visibilityLine(hour(0, { visibility: 2000, humidity: 95 })), 'Poor, misty (2 km)');
   const s = score(lit(Date.UTC(2026, 11, 9, 10), 1, 1));
   assert.match(brightnessSunLine(s), /^Sunny, low in the south(-east)?, 1\d° high$/);
+});
+
+test('no position for a sun that cannot be seen, and short hour summaries', () => {
+  const grey = score(lit(MIDSUMMER_NOON, 0.2, 0, { cloudLow: 100, cloudTotal: 100 }));
+  assert.equal(brightnessSunLine(grey), 'Gloomy, no visible sunshine');
+  assert.equal(hourSummary(grey), 'Gloomy');
+  assert.equal(hourSummary(score(lit(MIDSUMMER_NOON, 1, 1))), 'Sunny');
+  assert.equal(hourSummary(score(lit(MIDSUMMER_NOON, 0.4, 0, { precipitation: 0.5, precipProbability: 80 }))), 'Light rain');
+  assert.equal(hourSummary(score(hour(Date.UTC(2026, 11, 9, 0)))), 'Clear night');
 });
 
 test('rain line gives chance, strength, start time and length', () => {

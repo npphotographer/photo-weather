@@ -38,9 +38,10 @@ export function brightnessSunLine(h: HourScore): string {
   if (h.sunAltitude < -4) return 'Sun below the horizon: blue hour';
   if (h.sunAltitude < 0) return `Sun just below the horizon in the ${compassWord(h.sunAzimuth)}`;
   const w = brightnessWord(h.light);
+  // Where the sun is only matters when it can be seen (Neil, 2026-12-09).
+  if (w !== 'Sunny' && w !== 'Sunny spells') return `${w}, no visible sunshine`;
   const height = h.sunAltitude < 20 ? 'low ' : h.sunAltitude > 45 ? 'high ' : '';
-  const sun = w === 'Sunny' || w === 'Sunny spells' ? '' : 'sun ';
-  return `${w}, ${sun}${height}in the ${compassWord(h.sunAzimuth)}, ${alt}° high`;
+  return `${w}, ${height}in the ${compassWord(h.sunAzimuth)}, ${alt}° high`;
 }
 
 function hoursText(n: number): string {
@@ -110,4 +111,21 @@ export function temperatureLine(p: HourlyPoint, units: Units = DEFAULT_UNITS): s
   const f = p.apparentTemperature == null ? null : Math.round(p.apparentTemperature);
   const show = (c: number) => formatTemp(c, units.temp);
   return f != null && Math.abs(f - t) >= 2 ? `${show(p.temperature)}, but feels like ${show(p.apparentTemperature!)}` : show(p.temperature);
+}
+
+/** One or two words for an hour's header, next to its icon: "Sunny", "Gloomy", "Light rain", "Clear night". */
+export function hourSummary(h: HourScore): string {
+  const p = h.point;
+  if (h.main === 'rain') {
+    const kind = (p.snowfall ?? 0) > 0 && p.temperature <= 1 ? 'snow' : 'rain';
+    const intensity = rainIntensity(p.precipitation);
+    if (intensity) return cap(`${intensity} ${kind}`);
+    return rainChance(p) >= 50 ? cap(`${kind} likely`) : `Chance of ${kind}`;
+  }
+  if (h.sunAltitude < -6) return h.main === 'cloud' ? 'Cloudy night' : 'Clear night';
+  if (h.sunAltitude < 2) {
+    if (h.main === 'cloud') return 'Cloudy';
+    return h.sunAltitude < -4 ? 'Blue hour' : 'Clear twilight';
+  }
+  return brightnessWord(h.light);
 }

@@ -57,6 +57,12 @@ const OTHER_SOURCES = [
     url: 'https://rsms.me/inter/',
   },
   {
+    name: 'Fonts: Outfit',
+    credit: 'Outfit by the Outfit Project Authors',
+    licence: 'SIL Open Font License 1.1',
+    url: 'https://github.com/Outfitio/Outfit-Fonts',
+  },
+  {
     name: 'Sun position and light times: SunCalc',
     credit: 'SunCalc © Volodymyr Agafonkin',
     licence: 'BSD 2-Clause',

@@ -39,7 +39,7 @@ import { bandColours, C, droneColours, useTheme, useThemeToggle, type Theme, PAG
 import { useUnits } from '@/ui/units';
 import type { Forecast, SavedLocation } from '@/lib/types';
 import { formatTemp } from '@/lib/units';
-import { BackIcon, ChevronIcon } from '@/ui/icons';
+import { BackIcon, ChevronIcon, SearchIcon } from '@/ui/icons';
 import { NavMenuButton } from '@/ui/nav-menu';
 
 const HOUR = 3600_000;
@@ -50,8 +50,11 @@ export interface ForecastViewProps {
   loading: boolean;
   note: string | null;
   refresh: () => void;
-  /** 'here' = the Forecast tab (current location); 'saved' = a place opened from My places. */
-  kind: 'here' | 'saved';
+  /**
+   * 'here' = the Forecast tab (current location); 'saved' = a place opened from My places;
+   * 'spot' = a place found with the welcome page's search.
+   */
+  kind: 'here' | 'saved' | 'spot';
 }
 
 /** The full day screen: used by the Forecast tab and by every place in My places. */
@@ -147,7 +150,7 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
   );
 }
 
-function Header({ name, kind }: { name: string; kind: 'here' | 'saved' }) {
+function Header({ name, kind }: { name: string; kind: ForecastViewProps['kind'] }) {
   const t = useTheme();
   const toggle = useThemeToggle();
   return (
@@ -158,6 +161,16 @@ function Header({ name, kind }: { name: string; kind: 'here' | 'saved' }) {
             <PinIcon size={16} color={t.onBg} />
             <T style={{ fontSize: 14, color: t.onBg }}>Your location</T>
           </View>
+        ) : kind === 'spot' ? (
+          <Pressable
+            onPress={() => router.replace('/welcome')}
+            accessibilityRole="button"
+            accessibilityLabel="Search for another place"
+            hitSlop={12}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 24 }}>
+            <SearchIcon size={16} color={t.onBg} />
+            <T style={{ fontSize: 14, color: t.onBg }}>Search again</T>
+          </Pressable>
         ) : (
           <Pressable
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/places'))}

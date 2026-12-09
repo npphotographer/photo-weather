@@ -4,33 +4,36 @@ import { useColorScheme } from 'react-native';
 
 import type { Band, DroneLevel } from '@/lib/score';
 
-/** Colours from the approved day and night mock-ups (2026-12-08). */
+/**
+ * Day = soft apricot ("we want the sunshine"), night = midnight blue: both chosen by Neil on
+ * 2026-12-09, replacing the grey day and charcoal night of the first mock-ups.
+ */
 const day = {
   dark: false,
-  bg: '#dfe2e6',
-  onBg: '#1c2430',
-  card: 'rgba(255,255,255,0.55)',
-  cardSolid: '#f1f3f5',
-  text: '#1c2430',
-  muted: '#4f5966',
-  border: 'rgba(0,0,0,0.08)',
-  accent: '#0f857d',
-  dayBar: '#c4d3e4',
+  bg: '#efd6bb',
+  onBg: '#2b1c10',
+  card: 'rgba(255,250,244,0.62)',
+  cardSolid: '#f8eadb',
+  text: '#2b1c10',
+  muted: '#5e4634',
+  border: 'rgba(60,30,10,0.12)',
+  accent: '#0b6f75',
+  dayBar: '#f6e3c8',
   nightBar: '#26324a',
 };
 
 const night: typeof day = {
   dark: true,
-  bg: '#1e2023',
-  onBg: '#eef0f2',
-  card: 'rgba(0,0,0,0.38)',
-  cardSolid: '#141518',
-  text: '#eef0f2',
-  muted: '#a9b0b9',
-  border: 'rgba(255,255,255,0.09)',
+  bg: '#0f1a33',
+  onBg: '#eaf0fa',
+  card: 'rgba(3,8,22,0.45)',
+  cardSolid: '#0a1326',
+  text: '#eaf0fa',
+  muted: '#a7b4cc',
+  border: 'rgba(255,255,255,0.10)',
   accent: '#3cc7bd',
-  dayBar: '#3a4a5e',
-  nightBar: '#26324a',
+  dayBar: '#2c3f66',
+  nightBar: '#22304e',
 };
 
 export type Theme = typeof day;

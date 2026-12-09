@@ -200,7 +200,7 @@ function Header({ name, kind }: { name: string; kind: ForecastViewProps['kind'] 
   );
 }
 
-function Badge({ score, size }: { score: number | null; size: number }) {
+export function Badge({ score, size }: { score: number | null; size: number }) {
   const c = score === null ? { bg: '#8a9099', fg: '#fff' } : bandColours(band(score));
   return (
     <View
@@ -448,7 +448,8 @@ function Pill({ text, bg, fg }: { text: string; bg: string; fg: string }) {
   );
 }
 
-function HourDetail({ h, day, tz }: { h: HourScore; day: ForecastDay; tz: string }) {
+/** The open hour: every weather line, then Photography and Drone overall. Also used by My bookings. */
+export function HourDetail({ h, day, tz, title }: { h: HourScore; day: ForecastDay; tz: string; title?: string }) {
   const t = useTheme();
   const { units } = useUnits();
   const p = h.point;
@@ -458,6 +459,11 @@ function HourDetail({ h, day, tz }: { h: HourScore; day: ForecastDay; tz: string
   const pc = bandColours(band(h.score));
   return (
     <View style={[styles.detail, { borderTopColor: t.border }]}>
+      {title && (
+        <T muted w="semibold" style={{ fontSize: 11 }}>
+          {title}
+        </T>
+      )}
       <DetailLine icon={<CloudIcon size={24} color={t.text} label="Cloud" />} text={cloudLine(p)} />
       <DetailLine icon={<SunIcon size={24} label="Brightness and sun" />} text={brightnessSunLine(h)} />
       <DetailLine icon={<DropIcon size={24} label="Rain" />} text={rainLine(rest, tz, day.end)} />

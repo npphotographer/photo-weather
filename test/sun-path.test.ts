@@ -50,3 +50,15 @@ test('compass points on the circle: north is up, east is right', () => {
   assert.ok(Math.abs(n.x - 50) < 1e-9 && Math.abs(n.y - 40) < 1e-9);
   assert.ok(Math.abs(e.x - 60) < 1e-9 && Math.abs(e.y - 50) < 1e-9);
 });
+
+test('map offset: the place sits at the centre, east is right, north is up', async () => {
+  const { offsetFromCentre } = await import('../src/ui/map/styles');
+  const cam = { latitude: 51.38, longitude: -2.36, zoom: 15 };
+  const same = offsetFromCentre({ latitude: 51.38, longitude: -2.36 }, cam);
+  assert.ok(Math.abs(same.dx) < 1e-6 && Math.abs(same.dy) < 1e-6);
+  const east = offsetFromCentre({ latitude: 51.38, longitude: -2.35 }, cam);
+  const north = offsetFromCentre({ latitude: 51.39, longitude: -2.36 }, cam);
+  // 0.01° of longitude at zoom 15 is 512 * 2^15 / 36000 ≈ 466 px.
+  assert.ok(Math.abs(east.dx - 466) < 1 && Math.abs(east.dy) < 1e-6, `east ${east.dx}`);
+  assert.ok(north.dy < -700 && Math.abs(north.dx) < 1e-6, `north ${north.dy}`);
+});

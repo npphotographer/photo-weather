@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FONT } from '@/ui/text';
 import { useTheme } from '@/ui/theme';
@@ -6,6 +7,9 @@ import { useTheme } from '@/ui/theme';
 /** Four text tabs, as on the approved mock-ups. */
 export default function TabsLayout() {
   const t = useTheme();
+  // Android draws the app behind its own navigation bar (edge to edge), so the tab bar must
+  // grow by that bar's height; a fixed height pushed the labels out of sight on phones.
+  const bottom = useSafeAreaInsets().bottom;
   return (
     <Tabs
       screenOptions={{
@@ -16,7 +20,7 @@ export default function TabsLayout() {
         tabBarIconStyle: { display: 'none' },
         tabBarLabelPosition: 'below-icon',
         tabBarLabelStyle: { fontFamily: FONT.semibold, fontSize: 13 },
-        tabBarStyle: { backgroundColor: t.cardSolid, borderTopColor: t.border, height: 60, paddingTop: 6 },
+        tabBarStyle: { backgroundColor: t.cardSolid, borderTopColor: t.border, height: 56 + bottom, paddingTop: 6, paddingBottom: bottom + 6 },
         sceneStyle: { backgroundColor: t.bg },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Forecast' }} />

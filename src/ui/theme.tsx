@@ -35,6 +35,9 @@ const night: typeof day = {
 
 export type Theme = typeof day;
 
+/** Widest a page grows in a browser (Neil asked for the web version to fill more of the screen, 2026-12-09). */
+export const PAGE_MAX_WIDTH = 900;
+
 /** Shared colours that don't change with the theme. */
 export const C = {
   golden: '#e9a23b',

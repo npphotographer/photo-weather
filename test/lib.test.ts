@@ -120,10 +120,15 @@ test('bright overcast is good, gloomy is poor', () => {
   assert.equal(gloomy.main, 'dull');
 });
 
-test('sun going in and out scores below steady bright overcast', () => {
+test('sun going in and out scores above overcast and below steady sun', () => {
+  const overcast = score(lit(MIDSUMMER_NOON, 0.75, 0, { cloudLow: 100, cloudTotal: 100 }));
   const broken = score(lit(MIDSUMMER_NOON, 0.8, 0.45, { cloudLow: 50, cloudTotal: 50 }));
-  assert.ok(broken.score >= 4 && broken.score <= 6, `broken ${broken.score}`);
-  assert.equal(broken.main, 'cloud');
+  const steady = score(lit(MIDSUMMER_NOON, 1, 1));
+  assert.ok(broken.score > overcast.score && broken.score < steady.score, `broken ${broken.score}`);
+  for (const s of [0.2, 0.3, 0.5, 0.7]) {
+    const q = score(lit(MIDSUMMER_NOON, 0.5, s, { cloudLow: 50, cloudTotal: 50 })).score;
+    assert.ok(q > overcast.score, `sunshine ${s} scored ${q}`);
+  }
 });
 
 test('rain pulls the score down and becomes the hour icon', () => {

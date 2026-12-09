@@ -7,7 +7,7 @@ import type { HourlyPoint } from './types';
  * Brightness, Rain and Sun (agreed 2026-12-08). One fixed idea of good light:
  *  - clear, consistent sun is best;
  *  - bright overcast is good (fine outside, great inside);
- *  - sun that keeps going in and out is worse than steady overcast;
+ *  - sun that goes in and out scores above overcast, below steady sun;
  *  - dull and gloomy light, and rain, pull the score down.
  * Bands: 7–10 green, 4–6 amber, 0–3 red. Thresholds will be tuned on real shoots.
  */
@@ -81,11 +81,10 @@ export function lightQuality(l: Light): number {
   // Overcast: 0.15 when gloomy up to 0.8 (score 8) when bright.
   const overcast = clamp(0.15 + ((l.brightness - 0.15) * 0.65) / 0.6, 0.15, 0.8);
   const s = l.sunshine;
-  if (s >= 0.75) return lerp(0.9, 1, (s - 0.75) / 0.25);
+  if (s >= 0.75) return lerp(0.94, 1, (s - 0.75) / 0.25);
   if (s <= 0.15) return overcast;
-  const t = (s - 0.15) / 0.6;
-  // Broken cloud: sun in and out is the hardest light to work with.
-  return clamp(lerp(overcast, 0.9, t) - 0.25 * Math.sin(Math.PI * t));
+  // Broken sun (in and out) scores above overcast and below steady sun (Neil, 2026-12-09).
+  return lerp(0.851, 0.94, (s - 0.15) / 0.6);
 }
 
 /** Light quality around sunrise and sunset, when brightness can't be judged: a clear sky is what matters. */

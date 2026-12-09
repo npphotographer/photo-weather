@@ -32,7 +32,10 @@ export default function PickOnMapScreen() {
     AsyncStorage.getItem('pw.here.v1').then((raw) => {
       try {
         const h = raw ? (JSON.parse(raw) as SavedLocation) : null;
-        setInitial(h ? { latitude: h.latitude, longitude: h.longitude, zoom: 10 } : UK);
+        const start = h ? { latitude: h.latitude, longitude: h.longitude, zoom: 10 } : UK;
+        setInitial(start);
+        // Starting near the user: the pin can be saved straight away.
+        if (h) onCenter(start.latitude, start.longitude);
       } catch {
         setInitial(UK);
       }

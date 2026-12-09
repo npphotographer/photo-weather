@@ -68,7 +68,7 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={[styles.page, { paddingTop: insets.top + 12 }]}
+      contentContainerStyle={[styles.page, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}
       refreshControl={<RefreshControl refreshing={loading && !!forecast} onRefresh={refresh} tintColor={t.muted} />}>
       <Header name={place?.name ?? (kind === 'here' ? 'Finding you…' : 'Loading…')} kind={kind} />
 
@@ -142,7 +142,7 @@ function Header({ name, kind }: { name: string; kind: 'here' | 'saved' }) {
   const toggle = useThemeToggle();
   return (
     <View style={styles.header}>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: 2, marginRight: 12 }}>
         {kind === 'here' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <PinIcon size={16} color={t.onBg} />
@@ -159,7 +159,7 @@ function Header({ name, kind }: { name: string; kind: 'here' | 'saved' }) {
             <T style={{ fontSize: 14, color: t.onBg }}>My places</T>
           </Pressable>
         )}
-        <T w="bold" style={{ fontSize: 30, lineHeight: 36, color: t.onBg }} numberOfLines={1}>
+        <T w="bold" style={{ fontSize: 24, lineHeight: 30, color: t.onBg }} numberOfLines={2}>
           {name}
         </T>
       </View>

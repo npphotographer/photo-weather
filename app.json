@@ -47,7 +47,13 @@
           "locationWhenInUsePermission": "Used to add your current position as a shooting location."
         }
       ],
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.ios-not-set-up-yet"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -61,6 +67,9 @@
       },
       "eas": {
         "projectId": "a1fde4a8-b51f-40c4-a138-4f3f197aaea4"
+      },
+      "google": {
+        "webClientId": ""
       }
     },
     "owner": "npphotographer"

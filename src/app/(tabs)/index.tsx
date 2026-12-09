@@ -13,7 +13,7 @@ import {
   windLine,
 } from '@/lib/describe';
 import { activeProvider } from '@/lib/providers';
-import { band, droneVerdict, word, type HourScore, type MainFactor } from '@/lib/score';
+import { band, DRONE_DISCLAIMER, droneVerdict, word, type HourScore, type MainFactor } from '@/lib/score';
 import type { DayLight } from '@/lib/sun';
 import { dayLabel, formatTime } from '@/lib/time';
 import {
@@ -360,7 +360,7 @@ function HourDetail({ h, day, tz }: { h: HourScore; day: ForecastDay; tz: string
         <Pill text={drone.reason ?? 'OK'} bg={dc.bg} fg={dc.fg} />
       </View>
       <T muted style={{ fontSize: 11 }}>
-        Drone: follow your drone maker&apos;s and the CAA&apos;s safety guidance.
+        {DRONE_DISCLAIMER}
       </T>
     </View>
   );

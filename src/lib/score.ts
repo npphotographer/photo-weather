@@ -127,6 +127,10 @@ export function dayScore(hours: HourScore[]): number | null {
 
 /* ---------------- Drone ---------------- */
 
+/** Neil's wording (2026-12-09). Show it wherever the drone light appears. */
+export const DRONE_DISCLAIMER =
+  "Drone score for guidance only. Always check the CAA website and your drone's manual for advice about flying safely in poor weather conditions.";
+
 export type DroneLevel = 'green' | 'orange' | 'red';
 export interface DroneVerdict {
   level: DroneLevel;

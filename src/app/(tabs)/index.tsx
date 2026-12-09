@@ -119,10 +119,10 @@ function Header({ name }: { name: string }) {
     <View style={styles.header}>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <PinIcon color={t.onBg} />
-          <T style={{ fontSize: 12, color: t.onBg }}>Your location</T>
+          <PinIcon size={16} color={t.onBg} />
+          <T style={{ fontSize: 14, color: t.onBg }}>Your location</T>
         </View>
-        <T w="bold" style={{ fontSize: 24, color: t.onBg }} numberOfLines={1}>
+        <T w="bold" style={{ fontSize: 30, lineHeight: 36, color: t.onBg }} numberOfLines={1}>
           {name}
         </T>
       </View>
@@ -368,7 +368,7 @@ function HourDetail({ h, day, tz }: { h: HourScore; day: ForecastDay; tz: string
 
 const styles = StyleSheet.create({
   page: { paddingBottom: 24, maxWidth: 560, width: '100%', alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 20, paddingBottom: 10 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 20, paddingBottom: 20 },
   themeButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   note: { marginHorizontal: 16, marginBottom: 8, padding: 12 },
   strip: { gap: 8, paddingHorizontal: 20, paddingBottom: 12 },

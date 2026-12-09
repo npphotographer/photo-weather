@@ -29,6 +29,12 @@ const VARIABLES = [
   'wind_gusts_10m',
   'visibility',
   'temperature_2m',
+  'apparent_temperature',
+  'dew_point_2m',
+  'relative_humidity_2m',
+  'snowfall',
+  'shortwave_radiation',
+  'direct_radiation',
 ] as const;
 
 type Variable = (typeof VARIABLES)[number];
@@ -86,6 +92,14 @@ export function parseOpenMeteo(json: OpenMeteoResponse, fetchedAt = Date.now()):
       windGust: pick(hourly, 'wind_gusts_10m', i) ?? pick(hourly, 'wind_speed_10m', i) ?? 0,
       visibility: pick(hourly, 'visibility', i),
       temperature: pick(hourly, 'temperature_2m', i) ?? 0,
+      apparentTemperature: pick(hourly, 'apparent_temperature', i),
+      dewPoint: pick(hourly, 'dew_point_2m', i),
+      humidity: pick(hourly, 'relative_humidity_2m', i),
+      snowfall: pick(hourly, 'snowfall', i) ?? 0,
+      // Open-Meteo radiation is the mean over the PRECEDING hour, so the value
+      // stamped at the next hour describes this one.
+      shortwave: i + 1 < hourly.time.length ? pick(hourly, 'shortwave_radiation', i + 1) : null,
+      direct: i + 1 < hourly.time.length ? pick(hourly, 'direct_radiation', i + 1) : null,
     });
   });
   return {

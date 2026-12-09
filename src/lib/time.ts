@@ -46,3 +46,20 @@ export function groupByDay<T extends { time: number }>(items: T[], timeZone: str
   }
   return groups;
 }
+
+/** Friendly clock time for sentences, UK style: "11am", "11.30am", "3pm", "noon". */
+export function formatClock(time: number, timeZone: string): string {
+  const p = parts(time, timeZone);
+  const h = Number(p.hour);
+  const m = Number(p.minute);
+  if (h === 12 && m === 0) return 'noon';
+  if (h === 0 && m === 0) return 'midnight';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}${m ? `.${p.minute}` : ''}${h < 12 ? 'am' : 'pm'}`;
+}
+
+/** Weekday and day of month for the day strip, e.g. { dow: 'Tue', num: 15 }. */
+export function dayLabel(time: number, timeZone: string): { dow: string; num: number } {
+  const p = parts(time, timeZone);
+  return { dow: p.weekday, num: Number(p.day) };
+}

@@ -46,7 +46,8 @@
         {
           "locationWhenInUsePermission": "Used to add your current position as a shooting location."
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native"
     ],
     "experiments": {
       "typedRoutes": true,

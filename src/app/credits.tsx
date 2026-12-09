@@ -8,23 +8,47 @@ import { useTheme } from '@/ui/theme';
 /** Every third-party source the app uses, with its credit line and licence. Required by the licences. */
 const OTHER_SOURCES = [
   {
-    name: 'Place search: Open-Meteo Geocoding (GeoNames data)',
-    credit: 'Place data from GeoNames, via Open-Meteo.com',
-    licence: 'CC BY 4.0',
-    url: 'https://www.geonames.org/',
-  },
-  {
     name: 'Forecast models: DWD ICON and ECMWF IFS',
     credit: 'Contains modified Deutscher Wetterdienst and ECMWF forecast data',
     licence: 'CC BY 4.0',
     url: 'https://open-meteo.com/en/licence',
   },
   {
-    name: 'Place names for your location (UK): Postcodes.io',
+    name: 'UK postcodes and place names: Postcodes.io',
     credit:
       'Contains OS data © Crown copyright and database right; Royal Mail data © Royal Mail copyright and database right; National Statistics data © Crown copyright and database right',
     licence: 'Open Government Licence v3.0',
     url: 'https://postcodes.io/about',
+  },
+  {
+    name: 'Place search outside the UK: Open-Meteo Geocoding (GeoNames data)',
+    credit: 'Place data from GeoNames, via Open-Meteo.com',
+    licence: 'CC BY 4.0',
+    url: 'https://www.geonames.org/',
+  },
+  {
+    name: 'Maps: OpenFreeMap',
+    credit: 'Map tiles and Bright / Fiord styles by OpenFreeMap',
+    licence: 'Free to use, no key (OpenFreeMap terms)',
+    url: 'https://openfreemap.org/',
+  },
+  {
+    name: 'Map data: OpenStreetMap',
+    credit: '© OpenStreetMap contributors',
+    licence: 'Open Database Licence (ODbL)',
+    url: 'https://www.openstreetmap.org/copyright',
+  },
+  {
+    name: 'Map tile schema: OpenMapTiles',
+    credit: '© OpenMapTiles',
+    licence: 'BSD 3-Clause (code), CC BY 4.0 (design)',
+    url: 'https://openmaptiles.org/',
+  },
+  {
+    name: 'Map display: MapLibre',
+    credit: 'MapLibre GL JS and MapLibre Native',
+    licence: 'BSD 3-Clause / BSD 2-Clause',
+    url: 'https://maplibre.org/',
   },
   {
     name: 'Fonts: Inter',

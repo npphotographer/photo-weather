@@ -1,51 +1,78 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, StyleSheet, useColorScheme } from 'react-native';
 
 import type { Band, DroneLevel } from '@/lib/score';
 
 /**
- * Day = warm apricot ("we want the sunshine"), night = midnight blue: both chosen by Neil on
- * 2026-12-09, replacing the grey day and charcoal night of the first mock-ups. Neil (2026-12-09,
- * later): the day background should sit closer to the welcome page's slate-to-orange sky, so it
- * is a soft gradient from a pale warm slate at the top to apricot orange at the bottom.
+ * Both themes sit on a glow with glass panels floating in front (Neil, 2026-12-10, replacing the
+ * apricot and midnight-blue themes): day = a lifted warm glow, night = the same dusky sky with a
+ * cool blue glow. Panels are thin glass (a faint white tint and a hairline edge), squared-off
+ * corners. `dark` still means the night theme (it picks the night map styles).
  */
 const day = {
   dark: false,
-  bg: '#e2c6ab',
-  /** Top-to-bottom page background (drawn by PageBg); null = plain `bg`. */
-  gradient: ['#d2c9c3', '#e3c6aa', '#ecb27c'] as readonly string[] | null,
-  onBg: '#2b1c10',
-  card: 'rgba(255,250,244,0.62)',
-  cardSolid: '#f8eadb',
-  text: '#2b1c10',
-  muted: '#5e4634',
-  border: 'rgba(60,30,10,0.12)',
-  accent: '#0b6f75',
+  bg: '#4a2c1e',
+  glow: 'warm' as 'warm' | 'cool',
+  /** The day glow is lifted so it reads as daytime; night keeps the dusky base. */
+  lifted: true,
+  onBg: '#fff7ef',
+  card: 'rgba(255,255,255,0.075)',
+  cardSolid: '#3e2519',
+  text: '#fff7ef',
+  muted: 'rgba(255,240,228,0.72)',
+  border: 'rgba(255,255,255,0.22)',
+  accent: '#f6b46a',
+  /** Text and icons on the accent colour. */
+  onAccent: '#24140a',
+  /** Text fields and unselected controls. */
+  field: 'rgba(255,255,255,0.07)',
   dayBar: '#f6e3c8',
   nightBar: '#26324a',
   /** Tiles inside an open hour. */
-  tile: 'rgba(255,255,255,0.55)',
+  tile: 'rgba(255,255,255,0.045)',
   /** Hours already gone on the hour bars. */
-  pastBar: 'rgba(120,100,80,0.28)',
+  pastBar: 'rgba(255,255,255,0.14)',
 };
 
 const night: typeof day = {
   dark: true,
-  bg: '#0f1a33',
-  gradient: null,
-  onBg: '#eaf0fa',
-  card: 'rgba(3,8,22,0.45)',
-  cardSolid: '#0a1326',
-  text: '#eaf0fa',
-  muted: '#a7b4cc',
-  border: 'rgba(255,255,255,0.10)',
-  accent: '#3cc7bd',
+  bg: '#22181f',
+  glow: 'cool',
+  lifted: false,
+  onBg: '#f3f4fb',
+  card: 'rgba(255,255,255,0.07)',
+  cardSolid: '#1f1820',
+  text: '#f3f4fb',
+  muted: 'rgba(226,230,245,0.72)',
+  border: 'rgba(255,255,255,0.20)',
+  accent: '#a9c3ff',
+  onAccent: '#10162a',
+  field: 'rgba(255,255,255,0.07)',
   dayBar: '#2c3f66',
   nightBar: '#22304e',
-  tile: 'rgba(255,255,255,0.07)',
-  pastBar: 'rgba(167,180,204,0.22)',
+  tile: 'rgba(255,255,255,0.045)',
+  pastBar: 'rgba(255,255,255,0.12)',
 };
+
+/** Corner sizes: squared off (Neil, 2026-12-10). */
+export const RADIUS = { card: 8, tile: 6, pill: 5 } as const;
+
+/** A glass panel: faint tint, hairline edge, soft shadow under it. */
+export function glass(t: Theme, extra?: object) {
+  return {
+    backgroundColor: t.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: t.border,
+    borderRadius: RADIUS.card,
+    ...SHADOW,
+    ...extra,
+  };
+}
+const SHADOW = Platform.select({
+  web: { boxShadow: '0 22px 44px -22px rgba(8,4,0,0.45)' } as object,
+  default: {},
+});
 
 export type Theme = typeof day;
 

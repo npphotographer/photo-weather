@@ -6,7 +6,7 @@ import { BellIcon } from '@/ui/icons';
 import { NavMenuButton } from '@/ui/nav-menu';
 import { PageBg } from '@/ui/page';
 import { T } from '@/ui/text';
-import { PAGE_MAX_WIDTH, useTheme } from '@/ui/theme';
+import { PAGE_MAX_WIDTH, useTheme, glass } from '@/ui/theme';
 
 /**
  * My alerts (Neil, 2026-12-10): the weather alert choices for booked shoots, which used to sit on
@@ -25,7 +25,7 @@ export default function AlertsScreen() {
           <NavMenuButton />
         </View>
 
-        <View style={[styles.card, { backgroundColor: t.card, gap: 8 }]}>
+        <View style={[styles.card, glass(t, { gap: 8 })]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <BellIcon size={24} color={t.text} />
             <T w="bold" style={{ fontSize: 15, flex: 1 }}>
@@ -48,5 +48,5 @@ export default function AlertsScreen() {
 const styles = StyleSheet.create({
   page: { maxWidth: PAGE_MAX_WIDTH, width: '100%', alignSelf: 'center', paddingHorizontal: 16, gap: 10 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 4, minHeight: 44 },
-  card: { borderRadius: 14, padding: 14 },
+  card: { borderRadius: 8, padding: 14 },
 });

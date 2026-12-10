@@ -38,7 +38,7 @@ export function CalendarChoices() {
               style={[styles.row, { minHeight: 40 }]}
             >
               <View style={[styles.box, on ? { backgroundColor: t.accent, borderColor: t.accent } : { borderColor: t.muted }]}>
-                {on && <CheckIcon size={14} color={t.dark ? '#10201f' : '#ffffff'} />}
+                {on && <CheckIcon size={14} color={t.onAccent} />}
               </View>
               <T style={{ flex: 1, fontSize: 14 }} numberOfLines={1}>
                 {c.name}
@@ -59,7 +59,7 @@ export function CalendarChoices() {
         autoCapitalize="characters"
         autoCorrect={false}
         accessibilityLabel="Filter word"
-        style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.dark ? 'rgba(255,255,255,0.06)' : '#ffffff' }]}
+        style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.field }]}
       />
       <T muted style={{ fontSize: 12, lineHeight: 17, paddingBottom: 4 }}>
         Only events whose title starts with this word count as shoots, and the word is left off the name. Leave it empty to use every event
@@ -72,5 +72,5 @@ export function CalendarChoices() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 15, fontFamily: FONT.regular },
+  input: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 15, fontFamily: FONT.regular },
 });

@@ -146,12 +146,12 @@ function MenuTiles({ close }: { close: (then?: () => void) => void }) {
 }
 
 const styles = StyleSheet.create({
-  button: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  button: { width: 44, height: 44, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   middle: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   tile: {
     aspectRatio: 1.15,
-    borderRadius: 22,
+    borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

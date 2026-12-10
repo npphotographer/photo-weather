@@ -9,7 +9,7 @@ import { formatTime } from '@/lib/time';
 import { CLOUD_COLOURS, CloudKeys, CloudMapPanel, HourSlider, type LayersOn } from './cloud-map';
 import { WEB_LAYOUT } from './platform';
 import { T } from './text';
-import { useTheme } from './theme';
+import { useTheme, glass } from './theme';
 import { useCloudGrid } from './use-cloud-grid';
 
 const HOUR = 3600_000;
@@ -42,7 +42,7 @@ export function CloudMapView({ lat, lon, dayKey, tz }: { lat: number; lon: numbe
 
   if (!valid) {
     return (
-      <View style={[styles.card, { backgroundColor: t.card, padding: 14 }]}>
+      <View style={[styles.card, glass(t, { padding: 14 })]}>
         <T>This place is missing its map position, so the Cloud map can&apos;t open.</T>
       </View>
     );
@@ -55,7 +55,7 @@ export function CloudMapView({ lat, lon, dayKey, tz }: { lat: number; lon: numbe
   const sliderColour = CLOUD_COLOURS[t.dark ? 'night' : 'day'][last].accent;
 
   return (
-    <View style={[styles.card, { backgroundColor: t.card }, wide && { flexDirection: 'row' }]}>
+    <View style={[styles.card, glass(t), wide && { flexDirection: 'row' }]}>
       <View style={wide ? { width: 320 } : undefined}>
         <View style={{ padding: 14, paddingBottom: 6, gap: 4 }}>
           <View style={{ alignItems: 'center', gap: 2 }}>
@@ -99,5 +99,5 @@ function Credit() {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 14, overflow: 'hidden' },
+  card: { borderRadius: 8, overflow: 'hidden' },
 });

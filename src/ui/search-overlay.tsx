@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     height: 56,
-    borderRadius: 28,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: 'rgba(255,236,214,0.38)',
     backgroundColor: 'rgba(255,255,255,0.14)',
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 17, fontFamily: FONT.regular, color: INK, paddingVertical: 12, outlineStyle: 'none' } as object,
   button: {
     height: 56,
-    borderRadius: 28,
+    borderRadius: 8,
     backgroundColor: ORANGE,
     flexDirection: 'row',
     alignItems: 'center',

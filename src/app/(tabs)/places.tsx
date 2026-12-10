@@ -9,7 +9,7 @@ import type { SavedLocation } from '@/lib/types';
 import { NavMenuButton } from '@/ui/nav-menu';
 import { PlaceList } from '@/ui/place-list';
 import { T } from '@/ui/text';
-import { useTheme, PAGE_MAX_WIDTH } from '@/ui/theme';
+import { useTheme, PAGE_MAX_WIDTH, glass } from '@/ui/theme';
 import { PageBg } from '@/ui/page';
 
 /**
@@ -53,7 +53,7 @@ export default function PlacesScreen() {
         </View>
 
         {places && places.length === 0 && (
-          <View style={[styles.empty, { backgroundColor: t.card }]}>
+          <View style={[styles.empty, glass(t)]}>
             <T style={{ fontSize: 15, lineHeight: 21 }}>
               No saved locations yet. Search for a place, then tap the heart beside its name on the forecast to keep it here.
             </T>
@@ -61,7 +61,7 @@ export default function PlacesScreen() {
         )}
 
         {undo && (
-          <View accessibilityRole="alert" style={[styles.empty, styles.undo, { backgroundColor: t.card }]}>
+          <View accessibilityRole="alert" style={[styles.empty, styles.undo, glass(t)]}>
             <T style={{ flex: 1, fontSize: 14, lineHeight: 20 }}>{`${undo.place.name} removed from My locations.`}</T>
             <Pressable
               onPress={() => {
@@ -108,7 +108,7 @@ export default function PlacesScreen() {
           <Pressable
             onPress={() => setEditing(!editing)}
             accessibilityRole="button"
-            style={[styles.pill, { backgroundColor: t.card, alignSelf: 'center', marginTop: 6 }]}
+            style={[styles.pill, glass(t, { alignSelf: 'center', marginTop: 6 })]}
           >
             <T w="semibold" style={{ fontSize: 14 }}>
               {editing ? 'Done' : 'Edit list'}
@@ -123,7 +123,7 @@ export default function PlacesScreen() {
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingBottom: 32, gap: 10, maxWidth: PAGE_MAX_WIDTH, width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 4 },
-  pill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  empty: { borderRadius: 14, padding: 14 },
+  pill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  empty: { borderRadius: 8, padding: 14 },
   undo: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
 });

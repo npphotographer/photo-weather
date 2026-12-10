@@ -37,7 +37,7 @@ import {
   WindIcon,
 } from '@/ui/icons';
 import { T } from '@/ui/text';
-import { bandColours, C, droneColours, useTheme, type Theme, PAGE_MAX_WIDTH } from '@/ui/theme';
+import { bandColours, C, droneColours, useTheme, type Theme, PAGE_MAX_WIDTH, glass } from '@/ui/theme';
 import { CloudMapView } from '@/ui/cloud-map-view';
 import { setCurrentPlace } from '@/ui/current-place';
 import { MapScrollLock, PageBg, useMapScrollLock } from '@/ui/page';
@@ -174,7 +174,7 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
           <Header name={place?.name ?? (kind === 'here' ? 'Finding you…' : 'Loading…')} kind={kind} place={place} />
 
           {note && (
-            <View style={[styles.card, styles.note, { backgroundColor: t.card }]}>
+            <View style={[styles.card, styles.note, glass(t)]}>
               <T style={{ fontSize: 13, lineHeight: 18 }}>{note}</T>
             </View>
           )}
@@ -233,7 +233,7 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
               </View>
               <View style={[styles.section, { gap: 6 }]} onLayout={(e) => (hoursY.current = e.nativeEvent.layout.y)}>
                 {day.hours.length === 0 && (
-                  <View style={[styles.card, { backgroundColor: t.card, padding: 14 }]}>
+                  <View style={[styles.card, glass(t, { padding: 14 })]}>
                     <T muted style={{ fontSize: 14 }}>
                       No more hours today. Pick another day above.
                     </T>
@@ -380,7 +380,7 @@ function DayStrip({ days, selected, tz, onPick }: { days: ForecastDay[]; selecte
               accessibilityRole="button"
               accessibilityState={{ selected: i === selected }}
               accessibilityLabel={`${l.dow} ${l.num}: day photography ${d.dayBand ? word(d.dayBand) : 'none'}, night photography ${d.nightBand ? word(d.nightBand) : 'none'}`}
-              style={[styles.dayCell, { width: cellW, backgroundColor: t.card, borderColor: i === selected ? t.text : 'transparent' }]}
+              style={[styles.dayCell, glass(t, { width: cellW }), i === selected && { borderWidth: 1, borderColor: t.text }]}
             >
               <T muted style={{ fontSize: 11 }}>
                 {i === 0 ? 'Today' : `${l.dow} ${l.num}`}
@@ -401,7 +401,7 @@ function DayStrip({ days, selected, tz, onPick }: { days: ForecastDay[]; selecte
           onPress={page}
           accessibilityRole="button"
           accessibilityLabel={atEnd ? 'Back to the first days' : 'Show later days'}
-          style={[styles.stripArrow, { backgroundColor: t.card }]}
+          style={[styles.stripArrow, glass(t)]}
         >
           <View style={atEnd ? { transform: [{ scaleX: -1 }] } : undefined}>
             <ChevronIcon size={22} color={t.text} />
@@ -433,7 +433,7 @@ function DayCard({ day, tz, today }: { day: ForecastDay; tz: string; today: bool
   };
   const best = (b: BestSpell | null, what: string) => (b && b.band === 'red' ? `No better than red` : spell(b, what));
   return (
-    <View style={[styles.card, { backgroundColor: t.card, padding: 14, gap: 10 }]}>
+    <View style={[styles.card, glass(t, { padding: 14, gap: 10 })]}>
       <View style={{ gap: 6 }} accessibilityLabel="Hour by hour light, midnight to midnight">
         <T muted style={{ fontSize: 11 }}>
           {today ? 'Today' : dayLabelText(day, tz)}, hour by hour
@@ -522,7 +522,7 @@ function ToolButton({ label, icon, open, onPress }: { label: string; icon: React
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ expanded: open }}
-      style={[styles.card, styles.tool, { backgroundColor: t.card, borderColor: open ? t.accent : 'transparent' }]}
+      style={[styles.card, styles.tool, glass(t, open ? { borderWidth: 1, borderColor: t.accent } : undefined)]}
     >
       {icon}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -547,7 +547,7 @@ function MainIcon({ main, t }: { main: MainFactor; t: Theme }) {
     case 'cloud':
       return <CloudIcon size={size} color={t.muted} label="Cloud lowers the score" />;
     case 'dull':
-      return <CloudIcon size={size} color={t.muted} fill={t.dark ? '#5b636e' : '#9aa3ad'} label="Dull light lowers the score" />;
+      return <CloudIcon size={size} color={t.muted} fill="rgba(255,255,255,0.25)" label="Dull light lowers the score" />;
     case 'rain':
       return <RainIcon size={size} label="Rain lowers the score" />;
     case 'mist':
@@ -580,7 +580,7 @@ function HourRow({
   const { units } = useUnits();
   return (
     <View
-      style={[styles.card, { backgroundColor: t.card, overflow: 'hidden' }]}
+      style={[styles.card, glass(t, { overflow: 'hidden' })]}
       onLayout={(e) => onLayout(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}>
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.hourHeader}>
         <T w="semibold" style={{ fontSize: 15, width: 48 }}>
@@ -604,7 +604,7 @@ function HourRow({
 function Tile({ icon, title, text, band, wide }: { icon: React.ReactNode; title: string; text: string; band?: Band; wide?: boolean }) {
   const t = useTheme();
   return (
-    <View style={[styles.tile, { backgroundColor: t.tile, flexBasis: wide ? '100%' : WEB ? '30%' : '45%' }]}>
+    <View style={[styles.tile, { backgroundColor: t.tile, borderColor: t.border, flexBasis: wide ? '100%' : WEB ? '30%' : '45%' }]}>
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
         {icon}
         {band && (
@@ -624,7 +624,7 @@ function Tile({ icon, title, text, band, wide }: { icon: React.ReactNode; title:
 
 function Pill({ text, bg, fg }: { text: string; bg: string; fg: string }) {
   return (
-    <View style={{ backgroundColor: bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3 }}>
+    <View style={{ backgroundColor: bg, borderRadius: 5, paddingHorizontal: 12, paddingVertical: 3 }}>
       <T w="semibold" style={{ fontSize: 13, color: fg }} numberOfLines={1}>
         {text}
       </T>
@@ -635,7 +635,7 @@ function Pill({ text, bg, fg }: { text: string; bg: string; fg: string }) {
 function SummaryTile({ icon, title, pill }: { icon: React.ReactNode; title: string; pill: React.ReactNode }) {
   const t = useTheme();
   return (
-    <View style={[styles.tile, { backgroundColor: t.tile, flexBasis: '45%' }]}>
+    <View style={[styles.tile, { backgroundColor: t.tile, borderColor: t.border, flexBasis: '45%' }]}>
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
         {icon}
         {pill}
@@ -710,14 +710,14 @@ const styles = StyleSheet.create({
   },
   note: { marginHorizontal: 16, marginBottom: 8, padding: 12 },
   stripRow: { flexDirection: 'row', gap: GAP, paddingHorizontal: STRIP_PAD, paddingBottom: 12 },
-  stripArrow: { width: ARROW_W, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  dayCell: { paddingVertical: 8, borderRadius: 12, borderWidth: 2, alignItems: 'center', gap: 4 },
+  stripArrow: { width: ARROW_W, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  dayCell: { paddingVertical: 8, borderRadius: 8, borderWidth: 2, alignItems: 'center', gap: 4 },
   section: { paddingHorizontal: 16, paddingVertical: 4, gap: 8 },
-  card: { borderRadius: 14 },
+  card: { borderRadius: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tool: { flex: 1, paddingVertical: 16, paddingHorizontal: 14, alignItems: 'center', gap: 8, minHeight: 52, borderWidth: 2 },
   hourHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingHorizontal: 14, minHeight: 56 },
   detail: { borderTopWidth: 1, paddingTop: 12, paddingBottom: 12, paddingHorizontal: 12, gap: 8 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { flexGrow: 1, borderRadius: 12, padding: 12, gap: 6 },
+  tile: { flexGrow: 1, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, padding: 12, gap: 6 },
 });

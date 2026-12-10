@@ -8,7 +8,7 @@ import { BackIcon } from '@/ui/icons';
 import { MapScrollLock, PageBg, useMapScrollLock } from '@/ui/page';
 import { SunTrackerPanel } from '@/ui/sun-tracker-panel';
 import { T } from '@/ui/text';
-import { PAGE_MAX_WIDTH, useTheme } from '@/ui/theme';
+import { PAGE_MAX_WIDTH, useTheme, glass } from '@/ui/theme';
 
 /**
  * Sun tracker as a page of its own (for links). The Forecast page opens the same tracker in
@@ -32,7 +32,7 @@ export default function SunTrackerScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={[styles.page, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20 }]}>
           <View style={styles.header}>
-            <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Back to forecast" style={[styles.back, { backgroundColor: t.card }]}>
+            <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Back to forecast" style={[styles.back, glass(t)]}>
               <BackIcon size={20} color={t.text} />
             </Pressable>
             <View style={{ flex: 1 }}>
@@ -54,5 +54,5 @@ export default function SunTrackerScreen() {
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, gap: 10, maxWidth: PAGE_MAX_WIDTH, width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 4 },
-  back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });

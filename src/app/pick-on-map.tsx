@@ -82,7 +82,7 @@ export default function PickOnMapScreen() {
           {centre ? 'Name this place' : 'Pinch and zoom, then move the map so the pin is on your spot.'}
         </T>
         {centre && (
-          <View style={[styles.field, { borderColor: t.border, backgroundColor: t.dark ? 'rgba(0,0,0,0.3)' : '#ffffff' }]}>
+          <View style={[styles.field, { borderColor: t.border, backgroundColor: t.field }]}>
             <TextInput
               value={name}
               onChangeText={(v) => {
@@ -103,7 +103,7 @@ export default function PickOnMapScreen() {
           accessibilityRole="button"
           accessibilityState={{ disabled: !centre }}
           style={[styles.save, { backgroundColor: t.accent, opacity: centre ? 1 : 0.5 }]}>
-          <T w="semibold" style={{ color: '#ffffff', fontSize: 15 }}>
+          <T w="semibold" style={{ color: t.onAccent, fontSize: 15 }}>
             Save to My locations
           </T>
         </Pressable>
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   // The pin's point sits on the exact centre of the map.
   pin: { marginBottom: 30 },
   sheet: { padding: 16, gap: 10, borderTopWidth: 1 },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 44 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, minHeight: 44 },
   input: { flex: 1, fontSize: 15, fontFamily: FONT.regular, paddingVertical: 10, outlineStyle: 'none' } as object,
-  save: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  save: { minHeight: 48, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });

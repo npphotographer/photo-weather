@@ -4,7 +4,6 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Place } from '@/lib/geocode';
-import { favouritesFirst, MAX_FAVOURITES, toggleFavourite } from '@/lib/favourites';
 import { moveItem } from '@/lib/reorder';
 import { loadLocations, newId, removeLocation, saveLocations } from '@/lib/storage';
 import type { SavedLocation } from '@/lib/types';
@@ -24,12 +23,13 @@ export default function PlacesScreen() {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [scroll, setScroll] = useState(true);
-  const [full, setFull] = useState(false);
+  // The last place taken off with its heart, so it can be put back (Undo).
+  const [undo, setUndo] = useState<{ place: SavedLocation; index: number } | null>(null);
 
   // Reload whenever the tab is shown (a place may have been added on the map screen).
   useFocusEffect(
     useCallback(() => {
-      loadLocations().then((l) => setPlaces(favouritesFirst(l)));
+      loadLocations().then((l) => setPlaces(l));
     }, []),
   );
 
@@ -99,12 +99,24 @@ export default function PlacesScreen() {
           </View>
         )}
 
-        {full && (
-          <Pressable onPress={() => setFull(false)} accessibilityRole="alert" style={[styles.empty, { backgroundColor: t.card }]}>
-            <T style={{ fontSize: 14, lineHeight: 20 }}>
-              {`You can have up to ${MAX_FAVOURITES} favourites. Tap a red heart to remove one first.`}
-            </T>
-          </Pressable>
+        {undo && (
+          <View accessibilityRole="alert" style={[styles.empty, styles.undo, { backgroundColor: t.card }]}>
+            <T style={{ flex: 1, fontSize: 14, lineHeight: 20 }}>{`${undo.place.name} removed from My locations.`}</T>
+            <Pressable
+              onPress={() => {
+                const next = [...(places ?? [])];
+                next.splice(Math.min(undo.index, next.length), 0, undo.place);
+                update(next);
+                setUndo(null);
+              }}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={{ minHeight: 36, justifyContent: 'center' }}>
+              <T w="semibold" style={{ fontSize: 14, color: t.accent }}>
+                Undo
+              </T>
+            </Pressable>
+          </View>
         )}
 
         {places && places.length > 0 && (
@@ -112,16 +124,19 @@ export default function PlacesScreen() {
             places={places}
             editing={editing}
             onDragging={(d) => setScroll(!d)}
-            // Favourites stay at the top, whatever is dragged where.
-            onMove={(from, to) => update(favouritesFirst(moveItem(places, from, to)))}
-            onFavourite={(id) => {
-              const r = toggleFavourite(places, id);
-              setFull(r.full);
-              if (!r.full) update(r.list);
+            onMove={(from, to) => update(moveItem(places, from, to))}
+            // Every place here is saved, so its heart is always filled: tapping it takes the
+            // place off the list, with Undo (Neil, 2026-12-10; replaces the top-three favourites).
+            onUnsave={(id) => {
+              const index = places.findIndex((p) => p.id === id);
+              if (index < 0) return;
+              setUndo({ place: places[index], index });
+              update(places.filter((p) => p.id !== id));
             }}
             onRemove={(id) => {
               const next = places.filter((p) => p.id !== id);
               setPlaces(next);
+              setUndo(null);
               if (next.length === 0) setEditing(false);
               removeLocation(id);
             }}
@@ -147,4 +162,5 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   empty: { borderRadius: 14, padding: 14 },
+  undo: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
 });

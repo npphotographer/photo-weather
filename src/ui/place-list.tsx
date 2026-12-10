@@ -17,14 +17,14 @@ interface Props {
   editing: boolean;
   onMove: (from: number, to: number) => void;
   onRemove: (id: string) => void;
-  /** The heart: favourite or not (up to three, kept at the top). */
-  onFavourite: (id: string) => void;
+  /** The filled heart: tap it to take the place off My locations (Neil, 2026-12-10). */
+  onUnsave: (id: string) => void;
   /** Called while a row is being dragged, so the page can stop scrolling. */
   onDragging: (dragging: boolean) => void;
 }
 
 /** My places: names only. Tap to open; in Edit mode drag the handle to reorder, or Remove. */
-export function PlaceList({ places, editing, onMove, onRemove, onFavourite, onDragging }: Props) {
+export function PlaceList({ places, editing, onMove, onRemove, onUnsave, onDragging }: Props) {
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const dy = useRef(new Animated.Value(0)).current;
 
@@ -60,7 +60,7 @@ export function PlaceList({ places, editing, onMove, onRemove, onFavourite, onDr
           }}
           onMove={onMove}
           onRemove={() => onRemove(p.id)}
-          onFavourite={() => onFavourite(p.id)}
+          onUnsave={() => onUnsave(p.id)}
         />
       ))}
     </View>
@@ -80,11 +80,11 @@ interface RowProps {
   onDragEnd: (to: number) => void;
   onMove: (from: number, to: number) => void;
   onRemove: () => void;
-  onFavourite: () => void;
+  onUnsave: () => void;
 }
 
 function Row(props: RowProps) {
-  const { place, index, count, editing, dragging, dy, offset, onMove, onRemove, onFavourite } = props;
+  const { place, index, count, editing, dragging, dy, offset, onMove, onRemove, onUnsave } = props;
   const t = useTheme();
   const latest = useRef(props);
   latest.current = props;
@@ -141,13 +141,12 @@ function Row(props: RowProps) {
             {place.name}
           </T>
           <Pressable
-            onPress={onFavourite}
+            onPress={onUnsave}
             hitSlop={6}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: !!place.favourite }}
-            accessibilityLabel={`Favourite ${place.name}`}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${place.name} from My locations`}
             style={styles.heart}>
-            <HeartIcon size={22} color={t.muted} filled={place.favourite} />
+            <HeartIcon size={22} color={t.muted} filled />
           </Pressable>
           <ChevronIcon size={16} color={t.muted} />
         </Pressable>

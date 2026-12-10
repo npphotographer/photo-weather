@@ -9,7 +9,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   useWindowDimensions,
@@ -25,41 +24,90 @@ import { usePlaceSearch } from '@/ui/place-search';
 import { markWelcomeSeen } from '@/lib/welcome';
 import { GlowBackdrop } from '@/ui/glow';
 import { WEB_LAYOUT } from '@/ui/platform';
-import { useTheme } from '@/ui/theme';
-import { CalendarIcon, CameraIcon, ChevronIcon, CloudIcon, DroneIcon, SearchIcon, SunIcon } from '@/ui/icons';
-import { FONT, T, TITLE_FONT } from '@/ui/text';
+import { glass, useTheme } from '@/ui/theme';
+import { CalendarIcon, CameraIcon, CloudIcon, DroneIcon, SearchIcon, SunIcon } from '@/ui/icons';
+import { FONT, T } from '@/ui/text';
+import { Wordmark, WORDMARK_HEADING_FONT } from '@/ui/wordmark';
 
 /**
- * Welcome page, shown each time the app opens (approved mock-up "Welcome page", 2026-12-09):
- * the name, who it's for, six key features, then search or "Use my location" into the Forecast.
- * It keeps its own warm look in both day and night themes.
+ * Welcome page, shown each time the app opens (Kosen mock-up v3, approved 2026-12-10): it opens on
+ * black, the KOSEN name fades in mid-screen, the macron drops onto the O, then who it's for, the
+ * glow (warm by day, cool at night) and "Let's get started". Scrolling lifts the name to the top,
+ * shows the six features as a plain white list, then the location search. No orange boxes, so it
+ * works in both themes.
  */
 const INK = '#ffffff';
 const SOFT = 'rgba(255,255,255,0.88)';
-const ICON = '#f6b46a';
+const ICON = INK;
 const LINE = 'rgba(255,255,255,0.14)';
-const ORANGE = '#f2a865';
+const BLACK = '#121113';
 
 export default function WelcomeScreen() {
+  const t = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const wide = width >= 700;
-  // Browser, landscape window: name, tagline and the button on the left, the features on the right.
-  const landscape = WEB_LAYOUT && width >= 960 && width > height;
   const [q, setQ] = useState('');
   const { results, busy, error } = usePlaceSearch(q);
   const searching = q.trim().length >= 2;
 
-  // "Let's get started" scrolls the name and features away to reveal the search (Neil, 2026-12-10).
   const scroller = useRef<ScrollViewInstance>(null);
-  const [viewH, setViewH] = useState(height);
-  const [searchY, setSearchY] = useState(0);
   const input = useRef<TextInputInstance>(null);
+  const [viewH, setViewH] = useState(height);
+
+  // Sizes: the name mid-screen, then at the top once scrolled.
+  const size = wide ? 112 : 64;
+  const topScale = 0.6;
+  const nameTop = Math.round(viewH * 0.42 - size / 2);
+  const nameTopScrolled = insets.top + (WEB_LAYOUT ? 28 : 20);
+  const lift = viewH * 0.75;
+
+  // The opening (Neil, 2026-12-10): black, the name fades in letter by letter, the macron drops and
+  // the O shrinks under it, then the line about who it's for. As that appears the glow comes up and
+  // "Let's get started" shows at the bottom.
+  const letters = useRef([0, 1, 2, 3, 4].map(() => new Animated.Value(0))).current;
+  const macron = useRef(new Animated.Value(0)).current;
+  const oShrink = useRef(new Animated.Value(0)).current;
+  const tagIn = useRef(new Animated.Value(0)).current;
+  const glowIn = useRef(new Animated.Value(0)).current;
+  const goIn = useRef(new Animated.Value(0)).current;
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    let run: Animated.CompositeAnimation | null = null;
+    let cancelled = false;
+    const all = [...letters, macron, oShrink, tagIn, glowIn, goIn];
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((still) => {
+        if (cancelled) return;
+        if (still) {
+          all.forEach((v) => v.setValue(1));
+          return;
+        }
+        const ease = Easing.bezier(0.2, 0.7, 0.2, 1);
+        const fade = (v: Animated.Value, ms: number, delay: number, easing = ease) =>
+          Animated.timing(v, { toValue: 1, duration: ms, delay, easing, useNativeDriver: false });
+        run = Animated.parallel([
+          ...letters.map((v, i) => fade(v, 550, 300 + i * 120)),
+          fade(macron, 1000, 1200, Easing.bezier(0.55, 0, 0.2, 1)),
+          fade(oShrink, 550, 1650, Easing.bezier(0.5, 0, 0.2, 1)),
+          fade(tagIn, 900, 2250, Easing.out(Easing.quad)),
+          fade(glowIn, 2400, 2250, Easing.inOut(Easing.quad)),
+          fade(goIn, 900, 2600, Easing.out(Easing.quad)),
+        ]);
+        run.start();
+      });
+    return () => {
+      cancelled = true;
+      run?.stop();
+    };
+  }, [letters, macron, oShrink, tagIn, glowIn, goIn]);
+
   const getStarted = () => {
-    scroller.current?.scrollTo({ y: searchY, animated: true });
+    scroller.current?.scrollTo({ y: viewH, animated: true });
     if (WEB_LAYOUT) setTimeout(() => input.current?.focus(), 650);
   };
-
   const useMyLocation = () => {
     markWelcomeSeen();
     router.replace('/');
@@ -70,30 +118,14 @@ export default function WelcomeScreen() {
     router.push({ pathname: '/spot', params: { name: p.name, lat: p.latitude, lon: p.longitude } });
   };
 
-  const title = (
-    <>
-      <T style={[styles.name, wide && styles.nameWide]} accessibilityRole="header">
-        MyKoki
-      </T>
-      <T style={[styles.tagline, wide && { fontSize: 22, lineHeight: 30, maxWidth: 520 }]}>
-        A weather app built for photographers, by photographers.
-      </T>
-    </>
-  );
-
-  const startButton = (
-    <Pressable
-      onPress={getStarted}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.start, pressed && { opacity: 0.85 }]}>
-      <T w="semibold" style={{ fontSize: 17, color: '#1a0f08' }}>
-        Let&apos;s get started
-      </T>
-      <View style={{ transform: [{ rotate: '90deg' }] }}>
-        <ChevronIcon size={18} color="#1a0f08" />
-      </View>
-    </Pressable>
-  );
+  // Scrolling lifts the name to the top (still centred) and fades the opening words as it meets them.
+  const nameY = scrollY.interpolate({ inputRange: [0, lift], outputRange: [nameTop, nameTopScrolled], extrapolate: 'clamp' });
+  const nameScale = scrollY.interpolate({ inputRange: [0, lift], outputRange: [1, topScale], extrapolate: 'clamp' });
+  const fadeOut = (end: number) => scrollY.interpolate({ inputRange: [0, end], outputRange: [1, 0], extrapolate: 'clamp' });
+  const reveal = (from: number, to: number) =>
+    scrollY.interpolate({ inputRange: [viewH * from, viewH * to], outputRange: [0, 1], extrapolate: 'clamp' });
+  const rise = (from: number, to: number) =>
+    scrollY.interpolate({ inputRange: [viewH * from, viewH * to], outputRange: [16, 0], extrapolate: 'clamp' });
 
   const results_ = searching && (
     <View style={[styles.results, { borderColor: LINE }]}>
@@ -116,86 +148,144 @@ export default function WelcomeScreen() {
     </View>
   );
 
-  // The search: a heading, the search bar, then "Or use my current location" (both left-aligned).
-  const search = (
-    <View style={styles.searchBox}>
-      <T style={[styles.enter, wide && { fontSize: 40, lineHeight: 48 }]} accessibilityRole="header">
-        Enter shoot location
-      </T>
-      <View style={styles.field}>
-        <SearchIcon size={20} color={SOFT} />
-        <TextInput
-          ref={input}
-          value={q}
-          onChangeText={setQ}
-          autoCorrect={false}
-          autoCapitalize="words"
-          returnKeyType="search"
-          placeholder="Town, postcode or place"
-          placeholderTextColor="rgba(255,255,255,0.7)"
-          accessibilityLabel="Shoot location"
-          style={styles.input}
-        />
-      </View>
-      <Pressable
-        onPress={useMyLocation}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.button, pressed && { opacity: 0.85 }]}>
-        <NavigateIcon />
-        <T w="semibold" style={{ fontSize: 16, color: '#1a0f08' }}>
-          Or use my current location
-        </T>
-      </Pressable>
-      {results_}
-    </View>
-  );
-
-  const pad = { paddingTop: insets.top + (wide ? 72 : 48), paddingBottom: insets.bottom + 28 };
+  const scrolledNameBottom = nameTopScrolled + size * topScale;
+  const column = { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 24 } as const;
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#1d1622' }}>
+    <View style={{ flex: 1, backgroundColor: BLACK }}>
       <StatusBar style="light" />
-      <Backdrop width={width} height={height} />
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: glowIn }]} pointerEvents="none">
+        <Backdrop width={width} height={height} />
+      </Animated.View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
+        <Animated.ScrollView
           ref={scroller}
           keyboardShouldPersistTaps="handled"
           onLayout={(e) => setViewH(e.nativeEvent.layout.height)}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}
+          scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}>
-          {/* 1: the name, who it's for, the features and "Let's get started". */}
-          <View style={[styles.page, landscape && styles.pageLandscape, pad, { minHeight: viewH }]}>
-            {landscape ? (
-              <View style={styles.columns}>
-                <View style={styles.left}>
-                  {title}
-                  <View style={{ height: 48 }} />
-                  {startButton}
-                </View>
-                <View style={styles.right}>
-                  <Features />
-                </View>
-              </View>
-            ) : (
-              <>
-                {title}
-                <View style={{ flex: 1, minHeight: 32 }} />
-                <Features />
-                <View style={{ height: 28 }} />
-                {startButton}
-              </>
-            )}
+          {/* 1: the opening. The name itself floats above the scroll, so it can glide to the top. */}
+          <View style={{ height: viewH }}>
+            <Animated.View
+              style={[
+                { position: 'absolute', left: 24, right: 24, top: nameTop + size + (wide ? 36 : 28), alignItems: 'center' },
+                { opacity: Animated.multiply(tagIn, fadeOut(viewH * 0.16)) },
+                { transform: [{ translateY: tagIn.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] },
+              ]}>
+              <T style={[styles.tagline, wide && { fontSize: 22, lineHeight: 34 }]}>
+                {'A weather app.\nBuilt for photographers,\nby a photographer.'}
+              </T>
+            </Animated.View>
+            <Animated.View
+              style={[
+                { position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 32, alignItems: 'center' },
+                { opacity: Animated.multiply(goIn, fadeOut(viewH * 0.3)) },
+              ]}>
+              <Pressable
+                onPress={getStarted}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.start, pressed && { opacity: 0.7 }]}>
+                <T style={{ fontSize: 17, color: INK, fontFamily: FONT.medium }}>Let&apos;s get started</T>
+                <Bob>
+                  <DownArrow />
+                </Bob>
+              </Pressable>
+            </Animated.View>
           </View>
-          {/* 2: the search, a whole screen of its own below. */}
-          <View
-            onLayout={(e) => setSearchY(e.nativeEvent.layout.y)}
-            style={[styles.page, landscape && styles.pageLandscape, pad, { minHeight: viewH }]}>
-            <View style={[landscape && { maxWidth: 560 }, { flex: 1, justifyContent: 'center', paddingBottom: wide ? 120 : 80 }]}>
-              {search}
+          {/* 2: what it does, then the search at the bottom. */}
+          <View style={[column, { minHeight: viewH, paddingTop: scrolledNameBottom + 36, paddingBottom: insets.bottom + 32 }]}>
+            <View style={{ alignSelf: 'center' }} accessibilityLabel="Key features">
+              {FEATURES.map((f, i) => (
+                <Animated.View
+                  key={f.label}
+                  style={[styles.item, { opacity: reveal(0.45 + i * 0.05, 0.75 + i * 0.05), transform: [{ translateY: rise(0.45 + i * 0.05, 0.75 + i * 0.05) }] }]}>
+                  <View style={{ width: 30, alignItems: 'center' }}>{f.icon}</View>
+                  <T style={styles.itemText}>{f.label}</T>
+                </Animated.View>
+              ))}
             </View>
+            <View style={{ flex: 1, minHeight: 40 }} />
+            <Animated.View style={[styles.searchBox, { opacity: reveal(0.7, 1), transform: [{ translateY: rise(0.7, 1) }] }]}>
+              <T style={[styles.enter, wide && { fontSize: 36, lineHeight: 44 }]} accessibilityRole="header">
+                Enter shoot location
+              </T>
+              <View style={styles.field}>
+                <SearchIcon size={20} color={SOFT} />
+                <TextInput
+                  ref={input}
+                  value={q}
+                  onChangeText={setQ}
+                  autoCorrect={false}
+                  autoCapitalize="words"
+                  returnKeyType="search"
+                  placeholder="Town, postcode or place"
+                  placeholderTextColor="rgba(255,255,255,0.6)"
+                  accessibilityLabel="Shoot location"
+                  style={styles.input}
+                />
+              </View>
+              {results_}
+              <Pressable
+                onPress={useMyLocation}
+                accessibilityRole="button"
+                style={({ pressed }) => [glass(t, styles.button), pressed && { opacity: 0.8 }]}>
+                <NavigateIcon />
+                <T style={{ fontSize: 16, color: INK, fontFamily: FONT.medium }}>Use my current location</T>
+              </Pressable>
+            </Animated.View>
           </View>
-        </ScrollView>
+        </Animated.ScrollView>
       </KeyboardAvoidingView>
+      {/* The name, above everything; it never takes touches. */}
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 0,
+          alignItems: 'center',
+          transform: [{ translateY: nameY }, { translateY: -size / 2 }, { scale: nameScale }, { translateY: size / 2 }],
+        }}>
+        <Wordmark size={size} letters={letters} macron={macron} oShrink={oShrink} />
+      </Animated.View>
     </View>
+  );
+}
+
+/** The arrow under "Let's get started" bobs gently once the opening has played. */
+function Bob({ children }: { children: ReactNode }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | null = null;
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((still) => {
+        if (still || cancelled) return;
+        const ease = Easing.inOut(Easing.sin);
+        loop = Animated.loop(
+          Animated.sequence([
+            Animated.timing(v, { toValue: 1, duration: 800, easing: ease, useNativeDriver: Platform.OS !== 'web' }),
+            Animated.timing(v, { toValue: 0, duration: 800, easing: ease, useNativeDriver: Platform.OS !== 'web' }),
+          ]),
+        );
+        setTimeout(() => !cancelled && loop?.start(), 3500);
+      });
+    return () => {
+      cancelled = true;
+      loop?.stop();
+    };
+  }, [v]);
+  return <Animated.View style={{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, 5] }) }] }}>{children}</Animated.View>;
+}
+
+function DownArrow() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 5v14M6 13l6 6 6-6" />
+    </Svg>
   );
 }
 
@@ -286,20 +376,6 @@ const FEATURES: { icon: ReactNode; label: string }[] = [
   { icon: <DroneIcon size={24} color={ICON} />, label: 'Drone flying guidance' },
 ];
 
-/** A simple stacked list, left-aligned (Neil, 2026-12-10). */
-function Features() {
-  return (
-    <View style={styles.list} accessibilityLabel="Key features">
-      {FEATURES.map((f, i) => (
-        <View key={f.label} style={[styles.item, i === 0 && { borderTopWidth: 0 }]}>
-          <View style={{ width: 30, alignItems: 'center' }}>{f.icon}</View>
-          <T style={styles.itemText}>{f.label}</T>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 function TrafficLight() {
   return (
     <View style={{ height: 24, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
@@ -312,42 +388,18 @@ function TrafficLight() {
 
 function NavigateIcon() {
   return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#1a0f08" strokeWidth={2}>
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth={1.6} strokeLinejoin="round">
       <Path d="M3 11l18-8-8 18-2-8z" />
     </Svg>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 24 },
-  pageLandscape: { maxWidth: 1240, paddingHorizontal: 56 },
-  columns: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 64 },
-  left: { flex: 1, maxWidth: 600 },
-  right: { width: 380, marginLeft: 'auto' },
-  name: { fontFamily: TITLE_FONT, fontSize: 100, lineHeight: 108, letterSpacing: -3, color: INK },
-  nameWide: { fontSize: 140, lineHeight: 150, letterSpacing: -4 },
-  tagline: { marginTop: 14, fontSize: 18, lineHeight: 26, color: SOFT, maxWidth: 320 },
-  list: {
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.22)',
-    backgroundColor: 'rgba(255,255,255,0.075)',
-    paddingVertical: 4,
-    ...Platform.select({ web: { boxShadow: '0 22px 44px -22px rgba(8,4,0,0.45)', backdropFilter: 'blur(16px)' } as object, default: {} }),
-  },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, paddingHorizontal: 18, borderTopWidth: 1, borderTopColor: LINE },
-  itemText: { fontSize: 16, lineHeight: 22, color: INK, fontFamily: FONT.regular },
-  start: {
-    alignSelf: 'flex-start',
-    height: 56,
-    borderRadius: 8,
-    paddingHorizontal: 28,
-    backgroundColor: ORANGE,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  enter: { fontSize: 32, lineHeight: 40, color: INK, marginBottom: 8 },
+  tagline: { fontSize: 18, lineHeight: 28, color: SOFT, textAlign: 'center' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 46 },
+  itemText: { fontSize: 17, lineHeight: 22, color: INK, fontFamily: FONT.regular },
+  start: { minHeight: 56, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  enter: { fontFamily: WORDMARK_HEADING_FONT, fontSize: 28, lineHeight: 36, letterSpacing: 1, color: INK, textAlign: 'center', marginBottom: 4 },
   results: { borderTopWidth: 1, marginTop: 4 },
   result: { paddingVertical: 12, minHeight: 48, borderBottomWidth: 1, gap: 2, justifyContent: 'center' },
   message: { fontSize: 14, color: SOFT, paddingVertical: 12 },
@@ -356,21 +408,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 56,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-    backgroundColor: 'rgba(255,255,255,0.075)',
-    paddingHorizontal: 20,
+    height: 52,
+    paddingHorizontal: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.55)',
   },
   input: { flex: 1, fontSize: 17, fontFamily: FONT.regular, color: INK, paddingVertical: 12, outlineStyle: 'none' } as object,
   button: {
+    marginTop: 14,
     height: 56,
-    borderRadius: 8,
-    backgroundColor: ORANGE,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
     paddingHorizontal: 20,
     gap: 10,
   },

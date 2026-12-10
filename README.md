@@ -1,4 +1,4 @@
-# MyKoki
+# Kosen
 
 A weather app for photographers. It opens at your current location and gives every daylight hour
 of the next 15 days one photography score out of 10 (from cloud, brightness, rain and sun), with

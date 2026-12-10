@@ -91,7 +91,7 @@ export default function SettingsScreen() {
 
         <Head>About</Head>
         <Card>
-          <AboutLink href="/about" label="About MyKoki" sub="The founder, and why the app exists" />
+          <AboutLink href="/about" label="About Kosen" sub="The founder, and why the app exists" />
         </Card>
 
         <Head>Info</Head>

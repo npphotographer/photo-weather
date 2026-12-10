@@ -97,6 +97,8 @@ function parseStart(p: Prop, calZone: string): { start: number; date?: string } 
 export interface IcalCalendar {
   name: string | null;
   events: CalendarEvent[];
+  /** Every event in the file, whatever its date (shows the link held something). */
+  total: number;
 }
 
 /**
@@ -110,6 +112,7 @@ export function parseIcs(text: string, calendarId: string, opts: { from: number;
   const events: CalendarEvent[] = [];
   let cur: Prop[] | null = null;
   let depth = 0; // nested blocks inside an event (alarms)
+  let total = 0;
   for (const raw of lines) {
     const line = raw.trimEnd();
     if (!line) continue;
@@ -120,6 +123,7 @@ export function parseIcs(text: string, calendarId: string, opts: { from: number;
     }
     if (line === 'END:VEVENT') {
       if (cur) {
+        total++;
         const get = (n: string) => cur!.find((p) => p.name === n);
         const start = get('DTSTART');
         const when = start ? parseStart(start, calZone) : null;
@@ -152,7 +156,7 @@ export function parseIcs(text: string, calendarId: string, opts: { from: number;
     if (p?.name === 'X-WR-CALNAME') name = unescapeText(p.value);
     if (p?.name === 'X-WR-TIMEZONE' && !opts.zone) calZone = p.value.trim();
   }
-  return { name, events };
+  return { name, events, total };
 }
 
 /** Downloads and reads a calendar link. Browsers may refuse (see `BrowserBlocked`). */

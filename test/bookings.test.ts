@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { weatherFor } from '../src/lib/booking-weather';
-import { addressQueries, findPostcode, fromGoogle, toBookings, type CalendarEvent } from '../src/lib/bookings';
+import { addressQueries, explainEmpty, findPostcode, fromGoogle, toBookings, type CalendarEvent } from '../src/lib/bookings';
 import type { HourlyPoint } from '../src/lib/types';
 
 const NOW = Date.UTC(2026, 11, 9, 15);
@@ -162,4 +162,76 @@ test('iCal: timed (UTC and zoned), all-day, folded lines, escapes, cancelled, al
   assert.equal(by.e.start, Date.UTC(2026, 11, 10, 12));
   // Outside the window: left out.
   assert.equal(parseIcs(ics, 'ical', { from: Date.UTC(2026, 11, 11), to: Date.UTC(2027, 0, 1) }).events.length, 1);
+});
+
+test('filter word: brackets, emoji and case before the word', () => {
+  const at = Date.UTC(2026, 11, 11, 9);
+  const list = toBookings(
+    [ev('a', '[JOB] Smith', 'Bath', at), ev('b', '📷 Job: Jones', 'Bath', at + 1), ev('c', 'Jobcentre visit', 'Bath', at + 2), ev('d', 'Other', 'Bath', at + 3)],
+    { calendars: ['work'], filter: 'JOB:', now: NOW },
+  );
+  assert.deepEqual(
+    list.map((b) => b.client),
+    ['Smith', 'Jones'],
+  );
+});
+
+test('empty list explained: counts, word with no location, other titles', () => {
+  const at = Date.UTC(2026, 11, 11, 9);
+  const r = explainEmpty(
+    [ev('a', 'JOB: Smith', '', at), ev('b', 'Shoot Jones', 'Bath', at + 1), ev('c', 'JOB: Old', 'Bath', Date.UTC(2026, 10, 1)), ev('d', 'JOB: Home', 'Bath', at, 'home')],
+    { calendars: ['work'], filter: 'JOB', now: NOW },
+  );
+  assert.equal(r.upcoming, 2);
+  assert.equal(r.withLocation, 1);
+  assert.equal(r.withWord, 1);
+  assert.deepEqual(r.wordNoLocation.map((e) => e.id), ['a']);
+  assert.deepEqual(r.otherTitles.map((e) => e.id), ['b']);
+});
+
+test('Google iCal file: shoots come through with the word "JOB"', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'PRODID:-//Google Inc//Google Calendar 70.9054//EN',
+    'X-WR-CALNAME:Shoots',
+    'X-WR-TIMEZONE:Europe/London',
+    'BEGIN:VTIMEZONE',
+    'TZID:Europe/London',
+    'BEGIN:STANDARD',
+    'DTSTART:19701025T020000',
+    'END:STANDARD',
+    'END:VTIMEZONE',
+    'BEGIN:VEVENT',
+    'DTSTART:20261215T090000Z',
+    'UID:a@google.com',
+    'LOCATION:12 High St\\, Wells BA5 2PA\\, U',
+    ' K',
+    'SUMMARY:JOB: Smith',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'DTSTART;TZID=Europe/London:20261216T090000',
+    'UID:b@google.com',
+    'LOCATION:Bath',
+    'SUMMARY:JOB: Jones',
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    'END:VALARM',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'DTSTART:20250101T090000Z',
+    'UID:old@google.com',
+    'SUMMARY:JOB: Long ago',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const cal = parseIcs(ics, 'ical', { from: NOW - 86400_000, to: NOW + 60 * 86400_000 });
+  assert.equal(cal.total, 3);
+  const list = toBookings(cal.events, { calendars: ['ical'], filter: 'JOB', now: NOW });
+  assert.deepEqual(
+    list.map((b) => [b.client, b.location]),
+    [
+      ['Smith', '12 High St, Wells BA5 2PA, UK'],
+      ['Jones', 'Bath'],
+    ],
+  );
 });

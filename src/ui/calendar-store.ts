@@ -25,6 +25,8 @@ export interface CalendarState {
   /** Optional word that shoot titles start with, e.g. "JOB:". */
   filter: string;
   events: CalendarEvent[];
+  /** How many events the calendar link held in all, past ones included (null = not known). */
+  readCount: number | null;
   updatedAt: number | null;
   busy: boolean;
   note: string | null;
@@ -43,6 +45,7 @@ let state: CalendarState = {
   selected: [],
   filter: '',
   events: [],
+  readCount: null,
   updatedAt: null,
   busy: false,
   note: null,
@@ -54,8 +57,8 @@ function set(patch: Partial<CalendarState>, persist = true) {
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
   if (persist && !state.demo) {
-    const { connected, source, icalUrl, email, calendars, selected, filter, events, updatedAt } = state;
-    AsyncStorage.setItem(KEY, JSON.stringify({ connected, source, icalUrl, email, calendars, selected, filter, events, updatedAt })).catch(() => {});
+    const { connected, source, icalUrl, email, calendars, selected, filter, events, readCount, updatedAt } = state;
+    AsyncStorage.setItem(KEY, JSON.stringify({ connected, source, icalUrl, email, calendars, selected, filter, events, readCount, updatedAt })).catch(() => {});
   }
 }
 
@@ -96,7 +99,7 @@ async function fetchAll(token: string) {
   let selected = state.selected.filter((id) => ids.has(id));
   if (!state.selected.length) selected = calendars.filter((c) => c.primary).map((c) => c.id);
   const lists = await Promise.all(selected.map((id) => listEvents(token, id)));
-  set({ calendars, selected, events: lists.flat(), updatedAt: Date.now(), note: null });
+  set({ calendars, selected, events: lists.flat(), readCount: null, updatedAt: Date.now(), note: null });
 }
 
 /** Reads calendars and events again. `interactive` = the user tapped, so Google may show a window. */
@@ -148,6 +151,7 @@ async function readIcal(url: string) {
     calendars: [{ id: 'ical', name: cal.name ?? 'Calendar link', primary: true }],
     selected: ['ical'],
     events: cal.events,
+    readCount: cal.total,
     updatedAt: Date.now(),
     note: null,
   });
@@ -169,6 +173,7 @@ export async function connectIcal(raw: string): Promise<string | null> {
       calendars: [{ id: 'ical', name: cal.name ?? 'Calendar link', primary: true }],
       selected: ['ical'],
       events: cal.events,
+      readCount: cal.total,
       updatedAt: Date.now(),
       note: null,
     });
@@ -203,7 +208,7 @@ export async function disconnectCalendar(): Promise<void> {
     return;
   }
   if (state.source === 'google') await googleDisconnect().catch(() => {});
-  set({ connected: false, source: null, icalUrl: null, email: null, calendars: [], selected: [], events: [], updatedAt: null, note: null });
+  set({ connected: false, source: null, icalUrl: null, email: null, calendars: [], selected: [], events: [], readCount: null, updatedAt: null, note: null });
 }
 
 export async function setCalendarSelected(id: string, on: boolean): Promise<void> {

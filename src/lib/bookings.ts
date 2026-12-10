@@ -28,17 +28,51 @@ export interface Booking {
 }
 
 /** The text after the filter word, without the colon or dash that usually follows it. */
-function stripWord(title: string, word: string): string | null {
+export function stripWord(title: string, word: string): string | null {
   const t = title.trim();
-  const w = word.trim();
+  // Brackets, emoji or a dash before the word don't count: "[JOB] Smith", "📷 JOB: Smith".
+  const w = word.trim().replace(/^[^A-Za-z0-9\u00C0-\u024F]+|[^A-Za-z0-9\u00C0-\u024F]+$/g, '');
   if (!w) return t;
-  if (t.slice(0, w.length).toLowerCase() !== w.toLowerCase()) return null;
-  return t.slice(w.length).replace(/^[\s:;\-–—|]+/, '').trim();
+  const rest = t.replace(/^[^A-Za-z0-9\u00C0-\u024F]+/, '');
+  if (rest.slice(0, w.length).toLowerCase() !== w.toLowerCase()) return null;
+  // A whole word only: "JOB" doesn't catch "Jobcentre".
+  if (/^[A-Za-z0-9\u00C0-\u024F]/.test(rest.slice(w.length)) && /[A-Za-z0-9\u00C0-\u024F]$/.test(w)) return null;
+  return rest.slice(w.length).replace(/^[\s:;\-–—|\]\)}>.]+/, '').trim();
+}
+
+function isPast(e: CalendarEvent, now: number): boolean {
+  const todayUtc = new Date(now).toISOString().slice(0, 10);
+  return e.date ? e.date < todayUtc : dayKey(e.start, 'UTC') < todayUtc && e.start < now - 12 * 3600_000;
+}
+
+/** Why the list is empty, in counts and a few event titles, so the user can see what to change. */
+export interface EmptyReason {
+  /** Upcoming events in the ticked calendars. */
+  upcoming: number;
+  withLocation: number;
+  withWord: number;
+  /** Titles that start with the word but have no location (they can't get a forecast). */
+  wordNoLocation: CalendarEvent[];
+  /** Upcoming events with a location whose title doesn't start with the word. */
+  otherTitles: CalendarEvent[];
+}
+
+export function explainEmpty(events: CalendarEvent[], opts: { calendars: string[]; filter: string; now?: number }): EmptyReason {
+  const now = opts.now ?? Date.now();
+  const up = events.filter((e) => opts.calendars.includes(e.calendarId) && !isPast(e, now)).sort((a, b) => a.start - b.start);
+  const located = up.filter((e) => e.location.trim());
+  const worded = up.filter((e) => stripWord(e.title, opts.filter) !== null);
+  return {
+    upcoming: up.length,
+    withLocation: located.length,
+    withWord: worded.length,
+    wordNoLocation: worded.filter((e) => !e.location.trim()).slice(0, 3),
+    otherTitles: located.filter((e) => stripWord(e.title, opts.filter) === null).slice(0, 3),
+  };
 }
 
 export function toBookings(events: CalendarEvent[], opts: { calendars: string[]; filter: string; now?: number }): Booking[] {
   const now = opts.now ?? Date.now();
-  const todayUtc = new Date(now).toISOString().slice(0, 10);
   const seen = new Set<string>();
   const out: Booking[] = [];
   for (const e of events) {
@@ -48,7 +82,7 @@ export function toBookings(events: CalendarEvent[], opts: { calendars: string[];
     const client = stripWord(e.title, opts.filter);
     if (client === null) continue;
     // Today's shoots stay on the list all day; earlier ones drop off.
-    if (e.date ? e.date < todayUtc : dayKey(e.start, 'UTC') < todayUtc && e.start < now - 12 * 3600_000) continue;
+    if (isPast(e, now)) continue;
     // The same event can sit in two ticked calendars.
     const dupe = `${client}|${location}|${e.start}`;
     if (seen.has(dupe)) continue;

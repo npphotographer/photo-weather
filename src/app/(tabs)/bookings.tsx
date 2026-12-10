@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { toBookings, type Booking } from '@/lib/bookings';
+import { explainEmpty, toBookings, type Booking, type EmptyReason } from '@/lib/bookings';
 import { formatDay, formatTime } from '@/lib/time';
 import { CalendarChoices } from '@/ui/calendar-choices';
 import { CalendarConnect } from '@/ui/calendar-connect';
@@ -117,6 +117,11 @@ export default function BookingsScreen() {
             {bookings.length === 0 && !cal.busy && (
               <View style={[styles.card, glass(t)]}>
                 <T style={{ fontSize: 14 }}>No upcoming shoots found in the next 60 days.</T>
+                {emptyLines(explainEmpty(cal.events, { calendars: cal.selected, filter: cal.filter }), cal.filter, cal.readCount).map((line, i) => (
+                  <T key={i} muted style={{ fontSize: 13, lineHeight: 18 }}>
+                    {line}
+                  </T>
+                ))}
               </View>
             )}
             {bookings.length === 0 && cal.busy && <ActivityIndicator color={t.accent} style={{ marginTop: 16 }} />}
@@ -156,6 +161,32 @@ function hint(filter: string, calendars: number): string {
   const where = calendars === 1 ? 'your calendar' : `your ${calendars} ticked calendars`;
   const titles = filter.trim() ? `, titled "${filter.trim()} Client name"` : '';
   return `Shoots are events in ${where} that have a location${titles}. Change this above. Tap a shoot to see the weather at its start time.`;
+}
+
+const short = (e: { title: string; start: number; date?: string }) =>
+  `"${e.title || 'Untitled'}" (${e.date ? formatDay(Date.parse(`${e.date}T12:00:00Z`), 'UTC') : formatDay(e.start, localTz())})`;
+
+/** What the app found in the calendar, so an empty list says what to change (Neil, 2026-12-10). */
+function emptyLines(r: EmptyReason, filter: string, readCount: number | null): string[] {
+  const word = filter.trim();
+  const lines: string[] = [];
+  const read = readCount !== null ? `The calendar link holds ${readCount} event${readCount === 1 ? '' : 's'} in all. ` : '';
+  if (r.upcoming === 0) {
+    lines.push(
+      readCount === 0
+        ? 'The calendar link is empty. Check you copied the secret address of the calendar your shoots are in. New events can take a few hours to reach the link.'
+        : `${read}None of them are in the next 60 days. Check this is the calendar your shoots are in. New events can take a few hours to reach the link.`,
+    );
+    return lines;
+  }
+  lines.push(
+    `${read}${r.upcoming} upcoming: ${r.withLocation} with a location${word ? `, ${r.withWord} starting with "${word}"` : ''}.`,
+  );
+  if (r.wordNoLocation.length)
+    lines.push(`These have no location, so they can't get a forecast: ${r.wordNoLocation.map(short).join(', ')}. Add the address in your calendar.`);
+  if (word && r.otherTitles.length)
+    lines.push(`Upcoming titles that don't start with "${word}": ${r.otherTitles.map(short).join(', ')}.`);
+  return lines;
 }
 
 function when(b: Booking, w: BookingWeather): string {

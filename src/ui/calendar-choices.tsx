@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { setCalendarFilter, setCalendarSelected, useCalendar } from './calendar-store';
@@ -13,7 +12,6 @@ import { useTheme } from './theme';
 export function CalendarChoices() {
   const t = useTheme();
   const cal = useCalendar();
-  const [word, setWord] = useState(cal.filter);
   return (
     <View style={{ gap: 4, paddingLeft: 0, paddingTop: 8 }}>
       <T muted style={{ fontSize: 12, lineHeight: 17 }}>
@@ -50,10 +48,9 @@ export function CalendarChoices() {
         Filter word (optional)
       </T>
       <TextInput
-        value={word}
-        onChangeText={setWord}
-        onBlur={() => setCalendarFilter(word)}
-        onSubmitEditing={() => setCalendarFilter(word)}
+        value={cal.filter}
+        // Saved as it's typed: on Android, leaving the screen with the keyboard up may never blur the box.
+        onChangeText={setCalendarFilter}
         placeholder="e.g. JOB:"
         placeholderTextColor={t.muted}
         autoCapitalize="characters"

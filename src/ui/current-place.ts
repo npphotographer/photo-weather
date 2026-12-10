@@ -8,13 +8,17 @@ import { useSyncExternalStore } from 'react';
 export interface CurrentPlace {
   name: string;
   href: Href;
+  latitude: number;
+  longitude: number;
+  /** The saved place's id, on its own page. */
+  id?: string;
 }
 
 let current: CurrentPlace | null = null;
 const listeners = new Set<() => void>();
 
 export function setCurrentPlace(p: CurrentPlace | null) {
-  if (current?.name === p?.name && JSON.stringify(current?.href) === JSON.stringify(p?.href)) return;
+  if (JSON.stringify(current) === JSON.stringify(p)) return;
   current = p;
   listeners.forEach((l) => l());
 }

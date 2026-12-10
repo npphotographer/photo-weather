@@ -8,7 +8,7 @@ import { PageBg } from '@/ui/page';
 const SECTIONS: { title: string; body: string }[] = [
   {
     title: 'Stored on your device only',
-    body: 'My places, your theme and units, the last forecasts (so the app opens quickly) and your last known position. Nothing is stored on our servers and there is no account.',
+    body: 'My locations, your theme and units, the last forecasts (so the app opens quickly) and your last known position. Nothing is stored on our servers and there is no account.',
   },
   {
     title: 'Your location',

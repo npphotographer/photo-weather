@@ -19,7 +19,7 @@ export function usePlaceForecast(id: string): Omit<ForecastViewProps, 'kind'> {
       const p = (await loadLocations()).find((l) => l.id === id) ?? null;
       setPlace(p);
       if (!p) {
-        setNote('This place is no longer in My places.');
+        setNote('This place is no longer in My locations.');
         setLoading(false);
         return;
       }

@@ -54,7 +54,7 @@ export default function PlacesScreen() {
       >
         <View style={styles.header}>
           <T w="bold" style={{ fontSize: 24 }} accessibilityRole="header">
-            My places
+            My locations
           </T>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {!!places?.length && (

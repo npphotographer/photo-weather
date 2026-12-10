@@ -1,10 +1,11 @@
 import { router, usePathname } from 'expo-router';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useCurrentPlace } from './current-place';
 import { MoonIcon, PinIcon, SunIcon } from './icons';
-import { NAV_ITEMS, NavMenuButton } from './nav-menu';
+import { NavMenuButton } from './nav-menu';
 import { PageBg } from './page';
+import { SavePlaceButton } from './save-place';
 import { T } from './text';
 import { PAGE_MAX_WIDTH, useTheme, useThemeToggle } from './theme';
 
@@ -12,17 +13,16 @@ import { PAGE_MAX_WIDTH, useTheme, useThemeToggle } from './theme';
 export const WEB_HEADER_HEIGHT = 64;
 
 /**
- * Browser only (Neil, 2026-12-09): a fixed header at the top in place of the bottom tab bar, as
- * plain text over the page background (no coloured bar). The current place on the left; the
- * menu and the day/night button on the right. Narrow windows fold the menu into a button.
+ * Browser only: a fixed header at the top, as plain text over the page background. The current
+ * place on the left, with its heart on a forecast page; the day/night button and the same menu
+ * button as the phone app on the right (Neil, 2026-12-10, in place of the row of text links).
  */
 export function WebHeader() {
   const t = useTheme();
   const toggle = useThemeToggle();
   const path = usePathname();
   const place = useCurrentPlace();
-  const { width } = useWindowDimensions();
-  const roomy = width >= 720;
+  const onForecast = path === '/' || path.startsWith('/spot') || path.startsWith('/place/');
 
   return (
     <PageBg offset={0} fill={false} style={styles.bar}>
@@ -37,29 +37,9 @@ export function WebHeader() {
             {place?.name ?? 'Lumia'}
           </T>
         </Pressable>
+        {place && onForecast && <SavePlaceButton place={place} />}
 
         <View style={styles.right}>
-          {roomy &&
-            NAV_ITEMS.map((it) => {
-              const on = it.match(path) || (it.href === '/' && (path.startsWith('/spot') || path.startsWith('/place/')));
-              return (
-                <Pressable
-                  key={it.label}
-                  onPress={() => router.navigate(it.href)}
-                  accessibilityRole="link"
-                  accessibilityState={{ selected: on }}
-                  style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}>
-                  <T
-                    w={on ? 'bold' : 'medium'}
-                    style={[
-                      { fontSize: 15, color: on ? t.onBg : t.muted },
-                      on && { textDecorationLine: 'underline', textDecorationColor: t.accent } as object,
-                    ]}>
-                    {it.label}
-                  </T>
-                </Pressable>
-              );
-            })}
           <Pressable
             onPress={toggle}
             accessibilityRole="button"
@@ -67,7 +47,7 @@ export function WebHeader() {
             style={styles.icon}>
             {t.dark ? <SunIcon size={20} color={t.onBg} /> : <MoonIcon size={20} color={t.onBg} />}
           </Pressable>
-          {!roomy && <NavMenuButton force plain />}
+          <NavMenuButton force plain />
         </View>
       </View>
     </PageBg>
@@ -83,10 +63,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 8,
   },
   place: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minHeight: 44 },
   right: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
-  link: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

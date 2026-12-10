@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react
 import { linkHint } from '@/lib/ical';
 
 import { CalendarIcon, ChevronIcon } from './icons';
-import { T } from './text';
+import { FONT, T } from './text';
 import { useTheme } from './theme';
 import { calendarReady, connectCalendar, connectIcal, disconnectCalendar, useCalendar } from './calendar-store';
 
@@ -178,5 +178,5 @@ export function GoogleCalendarRow() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   button: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 14, fontFamily: 'Inter_400Regular' },
+  input: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 14, fontFamily: FONT.regular },
 });

@@ -104,7 +104,7 @@ export default function PickOnMapScreen() {
           accessibilityState={{ disabled: !centre }}
           style={[styles.save, { backgroundColor: t.accent, opacity: centre ? 1 : 0.5 }]}>
           <T w="semibold" style={{ color: '#ffffff', fontSize: 15 }}>
-            Save to My places
+            Save to My locations
           </T>
         </Pressable>
       </View>

@@ -121,6 +121,12 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
     reveal.current = false;
     if (back !== null) requestAnimationFrame(() => scroller.current?.scrollTo({ y: back, animated: true }));
   };
+  const toolButtons = (
+    <>
+      <ToolButton label="Sun tracker" icon={<SunIcon size={44} />} open={tool === 'sun'} onPress={() => pick('sun')} />
+      <ToolButton label="Cloud map" icon={<CloudIcon size={44} color={t.text} />} open={tool === 'cloud'} onPress={() => pick('cloud')} />
+    </>
+  );
   // The same for the hours (Neil, 2026-12-10): opening one scrolls it fully into view, closing it
   // scrolls back, and only one is open at a time.
   const hoursY = useRef(0);
@@ -195,19 +201,21 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
                   hourReveal.current = null;
                 }}
               />
-              <View style={styles.section}>
-                <DayCard day={day} tz={tz} today={days.indexOf(day) === 0} />
+              {/* Web: Sun tracker + Cloud map stacked to the right of the day card (Neil, 2026-12-10). */}
+              <View
+                style={[styles.section, WEB && { flexDirection: 'row', gap: 8, alignItems: 'stretch' }]}
+              >
+                <View style={WEB ? { flex: 1 } : undefined}>
+                  <DayCard day={day} tz={tz} today={days.indexOf(day) === 0} />
+                </View>
+                {WEB && (
+                  <View style={{ width: 220, gap: 8 }}>
+                    {toolButtons}
+                  </View>
+                )}
               </View>
               <View style={styles.section} onLayout={(e) => onToolsLayout(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <ToolButton label="Sun tracker" icon={<SunIcon size={44} />} open={tool === 'sun'} onPress={() => pick('sun')} />
-                  <ToolButton
-                    label="Cloud map"
-                    icon={<CloudIcon size={44} color={t.text} />}
-                    open={tool === 'cloud'}
-                    onPress={() => pick('cloud')}
-                  />
-                </View>
+                {!WEB && <View style={{ flexDirection: 'row', gap: 8 }}>{toolButtons}</View>}
                 {/* Opens in place, pushing the hours down; tap the button again to close (Neil, 2026-12-09). */}
                 {forecast && tool === 'sun' && (
                   <SunTrackerPanel key={`sun-${day.key}`} lat={forecast.latitude} lon={forecast.longitude} dayKey={day.key} tz={tz} />

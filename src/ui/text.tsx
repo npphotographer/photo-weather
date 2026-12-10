@@ -2,15 +2,20 @@ import { Text as RNText, type TextProps } from 'react-native';
 
 import { useTheme } from './theme';
 
-/** Inter everywhere (Neil's choice). Each weight is its own font file on phones. */
+/**
+ * One typeface everywhere: Outfit, a step lighter than before (Neil, 2026-12-10: "try a thinner /
+ * lighter typeface"). Outfit is the welcome page's name font, under the SIL Open Font Licence
+ * (free to use and ship in apps), loaded from @expo-google-fonts/outfit. Each weight is its own
+ * font file on phones. Before this the app used Inter 400/500/600/700.
+ */
 export const FONT = {
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
+  regular: 'Outfit_300Light',
+  medium: 'Outfit_400Regular',
+  semibold: 'Outfit_500Medium',
+  bold: 'Outfit_600SemiBold',
 } as const;
 
-/** The app name on the welcome page only (Neil, 2026-12-09); everything else stays Inter. */
+/** The app name on the welcome page. */
 export const TITLE_FONT = 'Outfit_600SemiBold';
 
 export function T({ w = 'regular', muted, style, ...rest }: TextProps & { w?: keyof typeof FONT; muted?: boolean }) {

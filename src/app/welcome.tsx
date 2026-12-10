@@ -14,6 +14,8 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type ScrollViewInstance,
+  type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -21,7 +23,7 @@ import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'rea
 import { searchPlaces, type Place } from '@/lib/geocode';
 import { markWelcomeSeen } from '@/lib/welcome';
 import { WEB_LAYOUT } from '@/ui/platform';
-import { CalendarIcon, CameraIcon, CloudIcon, DroneIcon, SearchIcon, SunIcon } from '@/ui/icons';
+import { CalendarIcon, CameraIcon, ChevronIcon, CloudIcon, DroneIcon, SearchIcon, SunIcon } from '@/ui/icons';
 import { FONT, T, TITLE_FONT } from '@/ui/text';
 
 /**
@@ -39,12 +41,21 @@ export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const wide = width >= 700;
-  // Browser, landscape window (Neil, 2026-12-09): name, tagline and search on the left, the
-  // feature highlights on the right.
+  // Browser, landscape window: name, tagline and the button on the left, the features on the right.
   const landscape = WEB_LAYOUT && width >= 960 && width > height;
   const [q, setQ] = useState('');
   const { results, busy, error } = usePlaceSearch(q);
   const searching = q.trim().length >= 2;
+
+  // "Let's get started" scrolls the name and features away to reveal the search (Neil, 2026-12-10).
+  const scroller = useRef<ScrollViewInstance>(null);
+  const [viewH, setViewH] = useState(height);
+  const [searchY, setSearchY] = useState(0);
+  const input = useRef<TextInputInstance>(null);
+  const getStarted = () => {
+    scroller.current?.scrollTo({ y: searchY, animated: true });
+    if (WEB_LAYOUT) setTimeout(() => input.current?.focus(), 650);
+  };
 
   const useMyLocation = () => {
     markWelcomeSeen();
@@ -67,6 +78,20 @@ export default function WelcomeScreen() {
     </>
   );
 
+  const startButton = (
+    <Pressable
+      onPress={getStarted}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.start, pressed && { opacity: 0.85 }]}>
+      <T w="semibold" style={{ fontSize: 17, color: '#1a0f08' }}>
+        Let&apos;s get started
+      </T>
+      <View style={{ transform: [{ rotate: '90deg' }] }}>
+        <ChevronIcon size={18} color="#1a0f08" />
+      </View>
+    </Pressable>
+  );
+
   const results_ = searching && (
     <View style={[styles.results, { borderColor: LINE }]}>
       {busy && results.length === 0 && <ActivityIndicator color={INK} style={{ padding: 16 }} />}
@@ -77,10 +102,10 @@ export default function WelcomeScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Forecast for ${r.name}, ${r.detail}`}
           style={({ pressed }) => [styles.result, { borderBottomColor: LINE }, pressed && { opacity: 0.7 }]}>
-          <T w="semibold" style={{ fontSize: 15, color: INK }}>
+          <T w="semibold" style={{ fontSize: 16, color: INK }}>
             {r.name}
           </T>
-          {!!r.detail && <T style={{ fontSize: 12, color: SOFT }}>{r.detail}</T>}
+          {!!r.detail && <T style={{ fontSize: 13, color: SOFT }}>{r.detail}</T>}
         </Pressable>
       ))}
       {!busy && !error && results.length === 0 && <T style={styles.message}>No places found. Try another spelling or a postcode.</T>}
@@ -88,15 +113,16 @@ export default function WelcomeScreen() {
     </View>
   );
 
-  // Neil (2026-12-09): a "get started" line, the search, then "Or use my current location".
-  const start = (
+  // The search: a heading, the search bar, then "Or use my current location" (both left-aligned).
+  const search = (
     <View style={styles.searchBox}>
-      <T w="semibold" style={styles.getStarted}>
-        Get started by entering the shoot location
+      <T style={[styles.enter, wide && { fontSize: 40, lineHeight: 48 }]} accessibilityRole="header">
+        Enter shoot location
       </T>
       <View style={styles.field}>
         <SearchIcon size={20} color={SOFT} />
         <TextInput
+          ref={input}
           value={q}
           onChangeText={setQ}
           autoCorrect={false}
@@ -117,8 +143,11 @@ export default function WelcomeScreen() {
           Or use my current location
         </T>
       </Pressable>
+      {results_}
     </View>
   );
+
+  const pad = { paddingTop: insets.top + (wide ? 72 : 48), paddingBottom: insets.bottom + 28 };
 
   return (
     <View style={{ flex: 1, backgroundColor: '#1a1410' }}>
@@ -126,34 +155,41 @@ export default function WelcomeScreen() {
       <Backdrop width={width} height={height} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
+          ref={scroller}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[
-            styles.page,
-            landscape && styles.pageLandscape,
-            { minHeight: height, paddingTop: insets.top + (wide ? 72 : 48), paddingBottom: insets.bottom + 28 },
-          ]}>
-          {landscape ? (
-            <View style={styles.columns}>
-              <View style={styles.left}>
+          onLayout={(e) => setViewH(e.nativeEvent.layout.height)}
+          showsVerticalScrollIndicator={false}>
+          {/* 1: the name, who it's for, the features and "Let's get started". */}
+          <View style={[styles.page, landscape && styles.pageLandscape, pad, { minHeight: viewH }]}>
+            {landscape ? (
+              <View style={styles.columns}>
+                <View style={styles.left}>
+                  {title}
+                  <View style={{ height: 48 }} />
+                  {startButton}
+                </View>
+                <View style={styles.right}>
+                  <Features />
+                </View>
+              </View>
+            ) : (
+              <>
                 {title}
-                <View style={{ flex: 1, minHeight: 40 }} />
-                {start}
-                {results_}
-              </View>
-              <View style={styles.right}>
-                <Features align="right" />
-              </View>
+                <View style={{ flex: 1, minHeight: 32 }} />
+                <Features />
+                <View style={{ height: 28 }} />
+                {startButton}
+              </>
+            )}
+          </View>
+          {/* 2: the search, a whole screen of its own below. */}
+          <View
+            onLayout={(e) => setSearchY(e.nativeEvent.layout.y)}
+            style={[styles.page, landscape && styles.pageLandscape, pad, { minHeight: viewH }]}>
+            <View style={[landscape && { maxWidth: 560 }, { flex: 1, justifyContent: 'center', paddingBottom: wide ? 120 : 80 }]}>
+              {search}
             </View>
-          ) : (
-            <>
-              {title}
-              <View style={{ flex: 1, minHeight: 32 }} />
-              {!searching && <Features />}
-              {results_}
-              <View style={{ height: 24 }} />
-              {start}
-            </>
-          )}
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -161,14 +197,17 @@ export default function WelcomeScreen() {
 }
 
 /**
- * Slate-to-warm sky with a low sun glow (Neil: B's colours with A's orange glow). The sun pulses
- * gently and drifts slowly across the page (Neil, 2026-12-09); it stays still for people who have
- * asked their phone or computer to reduce motion.
+ * Slate-to-warm sky with a low sun glow. Neil (2026-12-10) asked for the movement to be more
+ * obvious: the sun now swings across the page every 20 seconds or so, rising as it goes, and
+ * breathes in and out; a second, softer rose light drifts the other way. Everything stays still
+ * for people who have asked their phone or computer to reduce motion.
  */
 function Backdrop({ width, height }: { width: number; height: number }) {
   const r = Math.max(width, height) * 0.45;
+  const r2 = Math.max(width, height) * 0.32;
   const drift = useRef(new Animated.Value(0.5)).current;
   const pulse = useRef(new Animated.Value(0)).current;
+  const drift2 = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     let loops: Animated.CompositeAnimation[] = [];
@@ -179,20 +218,23 @@ function Backdrop({ width, height }: { width: number; height: number }) {
         if (still || cancelled) return;
         const native = Platform.OS !== 'web';
         const ease = Easing.inOut(Easing.sin);
+        const swing = (v: Animated.Value, ms: number) =>
+          Animated.loop(
+            Animated.sequence([
+              Animated.timing(v, { toValue: 1, duration: ms, easing: ease, useNativeDriver: native }),
+              Animated.timing(v, { toValue: 0, duration: ms, easing: ease, useNativeDriver: native }),
+            ]),
+          );
         loops = [
           Animated.loop(
             Animated.sequence([
-              Animated.timing(drift, { toValue: 1, duration: 30_000, easing: ease, useNativeDriver: native }),
-              Animated.timing(drift, { toValue: 0, duration: 60_000, easing: ease, useNativeDriver: native }),
-              Animated.timing(drift, { toValue: 0.5, duration: 30_000, easing: ease, useNativeDriver: native }),
+              Animated.timing(drift, { toValue: 1, duration: 5_000, easing: ease, useNativeDriver: native }),
+              Animated.timing(drift, { toValue: 0, duration: 10_000, easing: ease, useNativeDriver: native }),
+              Animated.timing(drift, { toValue: 0.5, duration: 5_000, easing: ease, useNativeDriver: native }),
             ]),
           ),
-          Animated.loop(
-            Animated.sequence([
-              Animated.timing(pulse, { toValue: 1, duration: 3500, easing: ease, useNativeDriver: native }),
-              Animated.timing(pulse, { toValue: 0, duration: 3500, easing: ease, useNativeDriver: native }),
-            ]),
-          ),
+          swing(pulse, 2_400),
+          swing(drift2, 13_000),
         ];
         loops.forEach((l) => l.start());
       });
@@ -200,13 +242,16 @@ function Backdrop({ width, height }: { width: number; height: number }) {
       cancelled = true;
       loops.forEach((l) => l.stop());
     };
-  }, [drift, pulse]);
+  }, [drift, pulse, drift2]);
 
-  // Across the page from left of centre to the right, rising a little in the middle of its path.
-  const x = drift.interpolate({ inputRange: [0, 1], outputRange: [width * 0.22 - r, width * 0.85 - r] });
-  const y = drift.interpolate({ inputRange: [0, 0.5, 1], outputRange: [height * 0.5 - r, height * 0.43 - r, height * 0.5 - r] });
-  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.06] });
-  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] });
+  // Right across the page, rising well up in the middle of its path.
+  const x = drift.interpolate({ inputRange: [0, 1], outputRange: [width * 0.05 - r, width * 0.95 - r] });
+  const y = drift.interpolate({ inputRange: [0, 0.5, 1], outputRange: [height * 0.56 - r, height * 0.36 - r, height * 0.56 - r] });
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1.14] });
+  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] });
+  const x2 = drift2.interpolate({ inputRange: [0, 1], outputRange: [width * 0.9 - r2, width * 0.1 - r2] });
+  const y2 = drift2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [height * 0.2 - r2, height * 0.3 - r2, height * 0.2 - r2] });
+  const opacity2 = drift2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 0.8, 0.35] });
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -226,6 +271,27 @@ function Backdrop({ width, height }: { width: number; height: number }) {
           position: 'absolute',
           left: 0,
           top: 0,
+          width: r2 * 2,
+          height: r2 * 2,
+          opacity: opacity2,
+          transform: [{ translateX: x2 }, { translateY: y2 }],
+        }}>
+        <Svg width={r2 * 2} height={r2 * 2}>
+          <Defs>
+            <RadialGradient id="rose" cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor="#ffb8a0" stopOpacity={0.75} />
+              <Stop offset="0.45" stopColor="#e88a78" stopOpacity={0.3} />
+              <Stop offset="1" stopColor="#e88a78" stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Rect width={r2 * 2} height={r2 * 2} fill="url(#rose)" />
+        </Svg>
+      </Animated.View>
+      <Animated.View
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
           width: r * 2,
           height: r * 2,
           opacity,
@@ -235,8 +301,8 @@ function Backdrop({ width, height }: { width: number; height: number }) {
           <Defs>
             <RadialGradient id="sun" cx="50%" cy="50%" r="50%">
               <Stop offset="0" stopColor="#fff0c8" stopOpacity={1} />
-              <Stop offset="0.12" stopColor="#ffc77a" stopOpacity={0.9} />
-              <Stop offset="0.4" stopColor="#f39a45" stopOpacity={0.5} />
+              <Stop offset="0.12" stopColor="#ffc77a" stopOpacity={0.92} />
+              <Stop offset="0.4" stopColor="#f39a45" stopOpacity={0.55} />
               <Stop offset="1" stopColor="#f39a45" stopOpacity={0} />
             </RadialGradient>
           </Defs>
@@ -249,8 +315,8 @@ function Backdrop({ width, height }: { width: number; height: number }) {
             <Stop offset="0" stopColor="#000000" stopOpacity={0.5} />
             <Stop offset="0.3" stopColor="#000000" stopOpacity={0} />
             <Stop offset="0.5" stopColor="#000000" stopOpacity={0} />
-            <Stop offset="0.75" stopColor="#140904" stopOpacity={0.72} />
-            <Stop offset="1" stopColor="#140904" stopOpacity={0.9} />
+            <Stop offset="0.75" stopColor="#140904" stopOpacity={0.6} />
+            <Stop offset="1" stopColor="#140904" stopOpacity={0.85} />
           </LinearGradient>
         </Defs>
         <Rect width={width} height={height} fill="url(#shade)" />
@@ -259,25 +325,24 @@ function Backdrop({ width, height }: { width: number; height: number }) {
   );
 }
 
+/** Neil's wording and order (2026-12-10). */
 const FEATURES: { icon: ReactNode; label: string }[] = [
-  { icon: <CameraIcon size={26} color={ICON} />, label: 'Forecasts in photo terms' },
-  { icon: <TrafficLight />, label: 'Traffic-light day scores' },
-  { icon: <SunIcon size={26} color={ICON} />, label: 'Sun path tracker' },
-  { icon: <CloudIcon size={26} color={ICON} />, label: 'Cloud cover map' },
-  { icon: <CalendarIcon size={26} color={ICON} />, label: 'Alerts for booked shoots' },
-  { icon: <DroneIcon size={26} color={ICON} />, label: 'Drone flying advice' },
+  { icon: <CameraIcon size={24} color={ICON} />, label: 'Forecasts in photo terms' },
+  { icon: <TrafficLight />, label: 'Traffic-light scoring' },
+  { icon: <SunIcon size={24} color={ICON} />, label: 'Sun tracker' },
+  { icon: <CloudIcon size={24} color={ICON} />, label: 'Cloud map' },
+  { icon: <CalendarIcon size={24} color={ICON} />, label: 'Alerts for booked shoots' },
+  { icon: <DroneIcon size={24} color={ICON} />, label: 'Drone flying guidance' },
 ];
 
-function Features({ align }: { align?: 'right' }) {
-  const right = align === 'right';
+/** A simple stacked list, left-aligned (Neil, 2026-12-10). */
+function Features() {
   return (
-    <View style={[styles.grid, right && styles.gridRight]} accessibilityLabel="Key features">
+    <View style={styles.list} accessibilityLabel="Key features">
       {FEATURES.map((f) => (
-        <View key={f.label} style={[styles.cell, right && styles.cellRight, { borderTopColor: LINE }]}>
-          {f.icon}
-          <T style={{ fontSize: right ? 15 : 13, lineHeight: right ? 20 : 17, color: SOFT, textAlign: right ? 'right' : 'left' }}>
-            {f.label}
-          </T>
+        <View key={f.label} style={styles.item}>
+          <View style={{ width: 30, alignItems: 'center' }}>{f.icon}</View>
+          <T style={styles.itemText}>{f.label}</T>
         </View>
       ))}
     </View>
@@ -286,9 +351,9 @@ function Features({ align }: { align?: 'right' }) {
 
 function TrafficLight() {
   return (
-    <View style={{ height: 26, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+    <View style={{ height: 24, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
       {['#e0483f', '#f0b429', '#2fae5f'].map((c) => (
-        <View key={c} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} />
+        <View key={c} style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: c }} />
       ))}
     </View>
   );
@@ -344,40 +409,50 @@ function usePlaceSearch(q: string) {
 const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 24 },
   pageLandscape: { maxWidth: 1240, paddingHorizontal: 56 },
-  columns: { flex: 1, flexDirection: 'row', gap: 64 },
-  left: { flex: 1, maxWidth: 560 },
-  right: { width: 420, marginLeft: 'auto', justifyContent: 'flex-end' },
-  gridRight: { columnGap: 24 },
-  cellRight: { alignItems: 'flex-end', paddingVertical: 16 },
-  getStarted: { fontSize: 16, lineHeight: 22, color: INK, marginBottom: 2 },
+  columns: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 64 },
+  left: { flex: 1, maxWidth: 600 },
+  right: { width: 380, marginLeft: 'auto' },
   name: { fontFamily: TITLE_FONT, fontSize: 100, lineHeight: 108, letterSpacing: -3, color: INK },
   nameWide: { fontSize: 140, lineHeight: 150, letterSpacing: -4 },
-  tagline: { marginTop: 14, fontSize: 17, lineHeight: 25, color: SOFT, maxWidth: 320 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 },
-  cell: { width: '30%', flexGrow: 1, borderTopWidth: 1, paddingVertical: 12, gap: 8 },
-  results: { borderTopWidth: 1, marginTop: 12 },
+  tagline: { marginTop: 14, fontSize: 18, lineHeight: 26, color: SOFT, maxWidth: 320 },
+  list: { gap: 2 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 44, borderTopWidth: 1, borderTopColor: LINE },
+  itemText: { fontSize: 18, lineHeight: 24, color: INK },
+  start: {
+    alignSelf: 'flex-start',
+    height: 56,
+    borderRadius: 28,
+    paddingHorizontal: 28,
+    backgroundColor: ORANGE,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  enter: { fontSize: 32, lineHeight: 40, color: INK, marginBottom: 8 },
+  results: { borderTopWidth: 1, marginTop: 4 },
   result: { paddingVertical: 12, minHeight: 48, borderBottomWidth: 1, gap: 2, justifyContent: 'center' },
   message: { fontSize: 14, color: SOFT, paddingVertical: 12 },
-  searchBox: { gap: 10 },
+  searchBox: { gap: 12 },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 52,
-    borderRadius: 26,
+    height: 56,
+    borderRadius: 28,
     borderWidth: 1,
     borderColor: 'rgba(255,236,214,0.38)',
     backgroundColor: 'rgba(255,255,255,0.14)',
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
   },
-  input: { flex: 1, fontSize: 16, fontFamily: FONT.regular, color: INK, paddingVertical: 12, outlineStyle: 'none' } as object,
+  input: { flex: 1, fontSize: 17, fontFamily: FONT.regular, color: INK, paddingVertical: 12, outlineStyle: 'none' } as object,
   button: {
-    height: 52,
-    borderRadius: 26,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: ORANGE,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
+    paddingHorizontal: 20,
     gap: 10,
   },
 });

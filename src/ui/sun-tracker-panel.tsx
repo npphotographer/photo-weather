@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { sunPosition } from '@/lib/sun';
@@ -26,9 +26,16 @@ export function SunTrackerPanel({ lat, lon, dayKey, tz }: { lat: number; lon: nu
   // Wide browser window: controls on the left, the map on the right, so the map fits on screen.
   const wide = WEB && width >= 760;
   const valid = Number.isFinite(lat) && Number.isFinite(lon);
-  const day = useMemo(() => (valid ? sunDay(dayKey, tz, lat, lon) : null), [valid, dayKey, tz, lat, lon]);
+  // The point in the middle of the map: the place at first, then wherever the map is moved to
+  // (Neil, 2026-12-10). Worked out to about 10 m, so tiny moves don't redraw the path.
+  const [spot, setSpot] = useState({ lat, lon });
+  const onCentre = useCallback((la: number, lo: number) => {
+    const r = (v: number) => Math.round(v * 1e4) / 1e4;
+    setSpot((p) => (p.lat === r(la) && p.lon === r(lo) ? p : { lat: r(la), lon: r(lo) }));
+  }, []);
+  const day = useMemo(() => (valid ? sunDay(dayKey, tz, spot.lat, spot.lon) : null), [valid, dayKey, tz, spot.lat, spot.lon]);
   const [time, setTime] = useState(() => (day ? startTime(day) : 0));
-  const sun = valid ? sunPosition(time, lat, lon) : null;
+  const sun = valid ? sunPosition(time, spot.lat, spot.lon) : null;
 
   if (!day || !sun) {
     return (
@@ -62,6 +69,7 @@ export function SunTrackerPanel({ lat, lon, dayKey, tz }: { lat: number; lon: nu
           time={time}
           latitude={lat}
           longitude={lon}
+          onCentre={onCentre}
           overlay={WEB ? <HeightGraph day={day} time={time} tz={tz} compact /> : <MapStat time={formatTime(time, tz)} height={height} />}
           overlayFit={!WEB}
         />

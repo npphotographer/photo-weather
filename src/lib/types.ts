@@ -51,6 +51,6 @@ export interface SavedLocation {
   latitude: number;
   longitude: number;
   createdAt: number;
-  /** Heart on in My places: kept at the top of the list (up to three). */
+  /** No longer used (the top-three favourites were dropped 2026-12-10); left so old saved lists still load. */
   favourite?: boolean;
 }

@@ -7,7 +7,6 @@ import { formatTemp, formatWind } from '../src/lib/units';
 import { temperatureLine, windLine } from '../src/lib/describe';
 import { moveItem } from '../src/lib/reorder';
 import type { SavedLocation } from '../src/lib/types';
-import { favouritesFirst, toggleFavourite } from '../src/lib/favourites';
 import { sunPathShapes } from '../src/lib/sun-path-geo';
 import { sunDay } from '../src/lib/sun-path';
 
@@ -94,23 +93,6 @@ test('reorder', () => {
   assert.deepEqual(moveItem(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd']);
   assert.deepEqual(moveItem(['a', 'b', 'c', 'd'], 3, 0), ['d', 'a', 'b', 'c']);
   assert.deepEqual(moveItem(['a', 'b'], 1, 5), ['a', 'b']);
-});
-
-
-const pl = (id: string, favourite?: boolean): SavedLocation => ({ id, name: id, latitude: 0, longitude: 0, createdAt: 0, favourite });
-
-test('favourites: up to three, kept at the top in their own order', () => {
-  let list = [pl('a'), pl('b'), pl('c'), pl('d'), pl('e')];
-  list = toggleFavourite(list, 'c').list;
-  list = toggleFavourite(list, 'e').list;
-  assert.deepEqual(list.map((p) => p.id), ['c', 'e', 'a', 'b', 'd']);
-  list = toggleFavourite(list, 'a').list;
-  const r = toggleFavourite(list, 'b');
-  assert.equal(r.full, true);
-  assert.equal(r.list, list);
-  list = toggleFavourite(list, 'e').list;
-  assert.deepEqual(list.map((p) => p.id), ['c', 'a', 'e', 'b', 'd']);
-  assert.deepEqual(favouritesFirst([pl('x'), pl('y', true), pl('z')]).map((p) => p.id), ['y', 'x', 'z']);
 });
 
 

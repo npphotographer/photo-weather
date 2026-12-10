@@ -1,29 +1,27 @@
 import Constants from 'expo-constants';
 import { Link } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { TEMP_UNITS, WIND_UNITS } from '@/lib/units';
-import { AlertToggles } from '@/ui/alert-prefs';
-import { CalendarConnect } from '@/ui/calendar-connect';
-import { setCalendarFilter, setCalendarSelected, useCalendar } from '@/ui/calendar-store';
-import { BellIcon, CalendarIcon, CheckIcon, ChevronIcon, MapIcon, MoonIcon, SunIcon, ThermometerIcon, WindIcon } from '@/ui/icons';
+import { ChevronIcon, MapIcon, MoonIcon, SunIcon, ThermometerIcon, WindIcon } from '@/ui/icons';
 import { T } from '@/ui/text';
 import { useSetNight, useTheme, type Theme, PAGE_MAX_WIDTH } from '@/ui/theme';
 import { useUnits } from '@/ui/units';
 import { NavMenuButton } from '@/ui/nav-menu';
 import { PageBg } from '@/ui/page';
 
-/** Settings (approved mock-up 2026-12-08). Google Calendar from stage 5; alerts arrive in stage 6. */
+/**
+ * Settings (approved mock-up 2026-12-08): theme, units and About. The calendar moved to My shoots
+ * and the weather alerts to My alerts (Neil, 2026-12-10).
+ */
 export default function SettingsScreen() {
   const t = useTheme();
   const setNight = useSetNight();
   const { units, setUnits } = useUnits();
   const insets = useSafeAreaInsets();
   const version = Constants.expoConfig?.version ?? '1.0.0';
-  const cal = useCalendar();
 
   return (
     <PageBg>
@@ -81,35 +79,6 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Head>My bookings</Head>
-        <Card>
-          <CalendarConnect />
-          {cal.connected && <CalendarChoices />}
-          <Line />
-          <View style={styles.row}>
-            <CalendarIcon size={24} color={t.muted} />
-            <T muted style={{ flex: 1, fontSize: 12, lineHeight: 17 }}>
-              Outlook and iCloud calendars can be added by link too. Reading your phone's own calendar comes in a later update.
-            </T>
-          </View>
-          <Line />
-          <View style={styles.row}>
-            <BellIcon size={24} color={t.text} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <T w="semibold" style={{ fontSize: 14 }}>
-                Weather alerts
-              </T>
-              <T muted style={{ fontSize: 12, lineHeight: 17 }}>
-                Enable alerts to be notified about weather forecasts and changes that could impact your planned shoots. The alerts start in
-                a later update.
-              </T>
-            </View>
-          </View>
-          <View style={{ paddingLeft: 36 }}>
-            <AlertToggles />
-          </View>
-        </Card>
-
         <Head>About</Head>
         <Card>
           <AboutLink href="/credits" label="Data sources and credits" sub="Weather, maps and place search" />
@@ -129,66 +98,6 @@ export default function SettingsScreen() {
         </Card>
       </ScrollView>
     </PageBg>
-  );
-}
-
-/** Which calendars hold shoots, and the optional word shoot titles start with. */
-function CalendarChoices() {
-  const t = useTheme();
-  const cal = useCalendar();
-  const [word, setWord] = useState(cal.filter);
-  return (
-    <View style={{ gap: 4, paddingLeft: 40 }}>
-      <T muted style={{ fontSize: 12, lineHeight: 17 }}>
-        {cal.source === 'google'
-          ? 'Tick the calendars that hold your shoots. Events with a location become bookings, named by their title.'
-          : 'Events with a location become bookings, named by their title.'}
-      </T>
-      {cal.source === 'google' && cal.calendars.length === 0 && (
-        <T muted style={{ fontSize: 12, paddingVertical: 6 }}>
-          {cal.busy ? 'Reading your calendars…' : 'No calendars found yet. Open My bookings and tap Refresh.'}
-        </T>
-      )}
-      {cal.source === 'google' &&
-        cal.calendars.map((c) => {
-          const on = cal.selected.includes(c.id);
-          return (
-            <Pressable
-              key={c.id}
-              onPress={() => setCalendarSelected(c.id, !on)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
-              style={[styles.row, { minHeight: 40 }]}
-            >
-              <View style={[styles.box, on ? { backgroundColor: t.accent, borderColor: t.accent } : { borderColor: t.muted }]}>
-                {on && <CheckIcon size={14} color={t.dark ? '#10201f' : '#ffffff'} />}
-              </View>
-              <T style={{ flex: 1, fontSize: 14 }} numberOfLines={1}>
-                {c.name}
-              </T>
-            </Pressable>
-          );
-        })}
-      <T w="semibold" style={{ fontSize: 13, paddingTop: 8 }}>
-        Filter word (optional)
-      </T>
-      <TextInput
-        value={word}
-        onChangeText={setWord}
-        onBlur={() => setCalendarFilter(word)}
-        onSubmitEditing={() => setCalendarFilter(word)}
-        placeholder="e.g. JOB:"
-        placeholderTextColor={t.muted}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        accessibilityLabel="Filter word"
-        style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.dark ? 'rgba(255,255,255,0.06)' : '#ffffff' }]}
-      />
-      <T muted style={{ fontSize: 12, lineHeight: 17, paddingBottom: 4 }}>
-        Only events whose title starts with this word count as shoots, and the word is left off the name. Leave it empty to use every event
-        with a location.
-      </T>
-    </View>
   );
 }
 
@@ -308,7 +217,5 @@ const styles = StyleSheet.create({
   sub: { fontSize: 12, paddingBottom: 4 },
   seg: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 12 },
   segBtn: { minHeight: 36, paddingHorizontal: 12, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 15, fontFamily: 'Inter_400Regular' },
   segOn: { shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
 });

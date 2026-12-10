@@ -255,3 +255,60 @@ export function HeartIcon({ size = 22, color, label, filled }: P & { filled?: bo
     </Svg>
   );
 }
+
+/** Menu: Home (the Forecast for the current place). */
+export function HomeIcon({ size = 24, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M3.5 11 12 4l8.5 7" />
+      <Path d="M6 9.5V20h12V9.5" />
+      <Path d="M10 20v-5.5h4V20" />
+    </Svg>
+  );
+}
+
+/** Menu: Start over (back to the welcome page). */
+export function RestartIcon({ size = 24, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+      <Path d="M4 4v4.5h4.5" />
+    </Svg>
+  );
+}
+
+/** Menu: My locations (two pins). */
+export function PlacesIcon({ size = 24, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M9 21s-5.5-5.2-5.5-9.5a5.5 5.5 0 0 1 11 0C14.5 15.8 9 21 9 21z" />
+      <Circle cx={9} cy={11.5} r={2} />
+      <Path d="M15.5 4.6A5.5 5.5 0 0 1 20.5 10c0 2.6-2 5.6-3.6 7.5" />
+    </Svg>
+  );
+}
+
+/** Menu: Settings (a gear: a ring with eight square teeth). */
+export function GearIcon({ size = 24, color, label }: P) {
+  const teeth = Array.from({ length: 8 }, (_, i) => {
+    const a = (i * Math.PI) / 4;
+    const p = (r: number) => `${(12 + r * Math.cos(a)).toFixed(2)} ${(12 + r * Math.sin(a)).toFixed(2)}`;
+    return `M${p(6.6)}L${p(9.6)}`;
+  }).join('');
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={1.6} strokeLinejoin="round">
+      <Path d={teeth} strokeWidth={3.4} />
+      <Circle cx={12} cy={12} r={6.4} />
+      <Circle cx={12} cy={12} r={2.6} />
+    </Svg>
+  );
+}
+
+/** Menu: close (a cross). */
+export function CloseIcon({ size = 24, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={2} strokeLinecap="round">
+      <Path d="M6 6l12 12M18 6 6 18" />
+    </Svg>
+  );
+}

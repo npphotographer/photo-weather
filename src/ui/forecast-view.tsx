@@ -46,6 +46,7 @@ import type { Forecast, SavedLocation } from '@/lib/types';
 import { formatTemp } from '@/lib/units';
 import { BackIcon, ChevronIcon, SearchIcon } from '@/ui/icons';
 import { NavMenuButton } from '@/ui/nav-menu';
+import { SavePlaceButton } from '@/ui/save-place';
 
 const HOUR = 3600_000;
 const WEB = WEB_LAYOUT;
@@ -86,21 +87,61 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
         : kind === 'saved'
           ? `/place/${place.id}`
           : { pathname: '/spot', params: { name: place.name, lat: place.latitude, lon: place.longitude } };
-    setCurrentPlace({ name: place.name, href });
+    setCurrentPlace({
+      name: place.name,
+      href,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      id: kind === 'saved' ? place.id : undefined,
+    });
   }, [place, kind]);
 
-  const pick = (which: 'sun' | 'cloud') => setTool(tool === which ? null : which);
+  // Opening the Sun tracker or Cloud map scrolls the page so all of it is in view; closing it
+  // scrolls back to where the page was (Neil, 2026-12-10).
+  const scroller = useRef<ScrollViewInstance>(null);
+  const scrollY = useRef(0);
+  const viewH = useRef(0);
+  const before = useRef<number | null>(null);
+  const reveal = useRef(false);
+  const toolsBox = useRef({ y: 0, h: 0 });
+
+  const pick = (which: 'sun' | 'cloud') => {
+    if (tool === which) return closeTool();
+    if (before.current === null) before.current = scrollY.current;
+    reveal.current = true;
+    setTool(which);
+  };
+  const closeTool = () => {
+    setTool(null);
+    const back = before.current;
+    before.current = null;
+    reveal.current = false;
+    if (back !== null) requestAnimationFrame(() => scroller.current?.scrollTo({ y: back, animated: true }));
+  };
+  const onToolsLayout = (y: number, h: number) => {
+    toolsBox.current = { y, h };
+    if (!reveal.current || !tool || h < 200) return;
+    reveal.current = false;
+    // Bring the bottom (the Close button) into view; never past the top of the two buttons.
+    const bottom = y + h - viewH.current + 12;
+    const to = Math.max(scrollY.current, Math.min(y - 8, bottom));
+    scroller.current?.scrollTo({ y: Math.max(0, to), animated: true });
+  };
 
   return (
     <PageBg>
       <MapScrollLock value={lock.setLocked}>
         <ScrollView
+          ref={scroller}
           scrollEnabled={lock.scrollEnabled}
+          onLayout={(e) => (viewH.current = e.nativeEvent.layout.height)}
+          onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={32}
           style={{ flex: 1 }}
           contentContainerStyle={[styles.page, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}
           refreshControl={<RefreshControl refreshing={loading && !!forecast} onRefresh={refresh} tintColor={t.muted} />}
         >
-          <Header name={place?.name ?? (kind === 'here' ? 'Finding you…' : 'Loading…')} kind={kind} />
+          <Header name={place?.name ?? (kind === 'here' ? 'Finding you…' : 'Loading…')} kind={kind} place={place} />
 
           {note && (
             <View style={[styles.card, styles.note, { backgroundColor: t.card }]}>
@@ -119,10 +160,13 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
                 onPick={(i) => {
                   setDayIndex(i);
                   setOpen(null);
+                  reveal.current = false;
                 }}
               />
               <View style={styles.section}>
                 <LightTimes light={day.light} dayStart={day.start} dayEnd={day.end} tz={tz} />
+              </View>
+              <View style={styles.section} onLayout={(e) => onToolsLayout(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <ToolButton label="Sun tracker" icon={<SunIcon size={44} />} open={tool === 'sun'} onPress={() => pick('sun')} />
                   <ToolButton
@@ -141,7 +185,7 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
                 )}
                 {tool && (
                   <Pressable
-                    onPress={() => setTool(null)}
+                    onPress={closeTool}
                     accessibilityRole="button"
                     accessibilityLabel={`Close the ${tool === 'sun' ? 'Sun tracker' : 'Cloud map'}`}
                     style={styles.close}
@@ -191,7 +235,7 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
  * now lives only in Settings (and the browser header), to free up space (Neil, 2026-12-09). In the
  * browser the place name is in the fixed header, so only the link line shows here.
  */
-function Header({ name, kind }: { name: string; kind: ForecastViewProps['kind'] }) {
+function Header({ name, kind, place }: { name: string; kind: ForecastViewProps['kind']; place: SavedLocation | null }) {
   const t = useTheme();
   if (WEB && kind === 'here') return <View style={{ height: 4 }} />;
   return (
@@ -217,18 +261,25 @@ function Header({ name, kind }: { name: string; kind: ForecastViewProps['kind'] 
           <Pressable
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/places'))}
             accessibilityRole="button"
-            accessibilityLabel="Back to My places"
+            accessibilityLabel="Back to My locations"
             hitSlop={12}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 24 }}
           >
             <BackIcon size={16} color={t.onBg} />
-            <T style={{ fontSize: 14, color: t.onBg }}>My places</T>
+            <T style={{ fontSize: 14, color: t.onBg }}>My locations</T>
           </Pressable>
         )}
         {!WEB && (
-          <T w="bold" style={{ fontSize: 24, lineHeight: 30, color: t.onBg }} numberOfLines={2}>
-            {name}
-          </T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <T w="bold" style={{ fontSize: 24, lineHeight: 30, color: t.onBg, flexShrink: 1 }} numberOfLines={2}>
+              {name}
+            </T>
+            {place && (
+              <SavePlaceButton
+                place={{ name: place.name, latitude: place.latitude, longitude: place.longitude, id: kind === 'saved' ? place.id : undefined }}
+              />
+            )}
+          </View>
         )}
       </View>
       <NavMenuButton />

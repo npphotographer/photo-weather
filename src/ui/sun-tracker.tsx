@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Linking, PanResponder, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Linking, PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { arcPieces, circlePath, HORIZON, onCircle, STEP, type PathPoint, type SunDay } from '@/lib/sun-path';
@@ -12,8 +12,12 @@ import { WEB_LAYOUT } from '@/ui/platform';
 import { FONT, T } from '@/ui/text';
 import { C, useTheme } from '@/ui/theme';
 
-/** Phone: the map draws the sun's path itself, so it moves smoothly with a drag (see sun-map.tsx). */
-const NATIVE_DRAW = Platform.OS !== 'web';
+/**
+ * The sun's path is drawn on top of the map, always round the centre (Neil, 2026-12-10: the point
+ * stays in the middle and the map moves under it). Because the drawing no longer moves with the
+ * streets, the phone doesn't need the map to draw it (the old way, still in sun-map.tsx).
+ */
+const NATIVE_DRAW = false;
 
 /** Street level: the map opens here. */
 const START_ZOOM = 15;
@@ -42,11 +46,15 @@ export function SunPathMap({
   longitude,
   overlay,
   overlayFit,
+  onCentre,
 }: {
   day: SunDay;
   time: number;
+  /** The place: the map opens on it, and the re-centre button goes back to it. */
   latitude: number;
   longitude: number;
+  /** The point under the centre of the map, once the map comes to rest after a move. */
+  onCentre?: (latitude: number, longitude: number) => void;
   /** Shown in a small card at the top left of the map (the height graph, on the web). */
   overlay?: ReactNode;
   /** The overlay card shrinks to fit what's in it (phone: time and sun height). */
@@ -58,7 +66,13 @@ export function SunPathMap({
   const [cam, setCamNow] = useState<MapCamera>({ latitude, longitude, zoom: START_ZOOM });
   // The map reports every frame while it moves; redraw the path at most once a frame.
   const pending = useRef<MapCamera | null>(null);
+  const centre = useRef(onCentre);
+  centre.current = onCentre;
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const setCam = useCallback((c: MapCamera) => {
+    // The path is worked out again for the new centre once the map stops.
+    if (settle.current) clearTimeout(settle.current);
+    settle.current = setTimeout(() => centre.current?.(c.latitude, c.longitude), 120);
     const first = pending.current === null;
     pending.current = c;
     if (first)
@@ -71,14 +85,17 @@ export function SunPathMap({
   const onLayout = (e: LayoutChangeEvent) => setSize(e.nativeEvent.layout.width);
 
   const s = size;
-  // The sun's path is drawn round the place, wherever the map has been moved to (Neil, 2026-12-09).
+  // The point stays in the middle; moving the map moves the place under it (Neil, 2026-12-10).
   const off = offsetFromCentre({ latitude, longitude }, cam);
-  const cx = s / 2 + off.dx;
-  const cy = s / 2 + off.dy;
+  const cx = s / 2;
+  const cy = s / 2;
   const away = Math.hypot(off.dx, off.dy) > 4;
+  useEffect(() => () => {
+    if (settle.current) clearTimeout(settle.current);
+  }, []);
   const r = s * 0.39;
   const pieces = useMemo(() => arcPieces(day.points), [day]);
-  const sun = sunPosition(time, latitude, longitude);
+  const sun = sunPosition(time, cam.latitude, cam.longitude);
   const up = sun.altitude > HORIZON;
   const ink = t.dark ? '#eef0f2' : '#1c2430';
   const end = (bearing: number | null) => (bearing === null ? null : onCircle(bearing, r + 12, cx, cy));

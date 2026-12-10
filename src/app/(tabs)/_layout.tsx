@@ -22,9 +22,10 @@ export default function TabsLayout() {
         tabBarStyle: { display: 'none' },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Forecast' }} />
-      <Tabs.Screen name="places" options={{ title: 'My places' }} />
-      <Tabs.Screen name="bookings" options={{ title: 'My bookings' }} />
+      <Tabs.Screen name="places" options={{ title: 'My locations' }} />
+      <Tabs.Screen name="bookings" options={{ title: 'My shoots' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+      <Tabs.Screen name="alerts" options={{ title: 'My alerts' }} />
     </Tabs>
   );
 }

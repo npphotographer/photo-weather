@@ -50,6 +50,7 @@ function Navigation() {
               <Stack.Screen name="pick-on-map" options={{ title: 'Search by map' }} />
               <Stack.Screen name="credits" options={{ title: 'Data sources and credits' }} />
               <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
+              <Stack.Screen name="about" options={{ title: 'About MyKoki' }} />
             </Stack>
           </View>
         </PageBgOffset>

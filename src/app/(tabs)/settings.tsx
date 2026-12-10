@@ -28,7 +28,7 @@ export default function SettingsScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.page, { paddingTop: insets.top + 20 }]}>
         <View style={styles.titleRow}>
           <T w="bold" style={{ fontSize: 24 }} accessibilityRole="header">
-            Settings
+            My settings
           </T>
           <NavMenuButton />
         </View>
@@ -80,6 +80,11 @@ export default function SettingsScreen() {
         </Card>
 
         <Head>About</Head>
+        <Card>
+          <AboutLink href="/about" label="About MyKoki" sub="The founder, and why the app exists" />
+        </Card>
+
+        <Head>Info</Head>
         <Card>
           <AboutLink href="/credits" label="Data sources and credits" sub="Weather, maps and place search" />
           <Line />
@@ -157,7 +162,7 @@ function Segmented<V extends string>({
   );
 }
 
-function AboutLink({ href, label, sub }: { href: '/credits' | '/privacy'; label: string; sub: string }) {
+function AboutLink({ href, label, sub }: { href: '/credits' | '/privacy' | '/about'; label: string; sub: string }) {
   const t = useTheme();
   return (
     <Link href={href} asChild>

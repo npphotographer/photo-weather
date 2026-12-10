@@ -1,0 +1,62 @@
+name: Android APK on GitHub
+
+# Builds the Android install file (APK) on GitHub's own machine instead of Expo's servers, so it
+# doesn't use the Expo plan's monthly Android builds (about 25 minutes). Run it by hand from the
+# Actions tab ("Run workflow"). Each build is published as a GitHub release, so the newest APK is
+# always at https://github.com/npphotographer/photo-weather/releases/latest (sign in to GitHub on
+# the phone first: the repo is private). Uses the same signing key as the Expo builds, so it
+# installs over the existing app as an update.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: npm ci
+
+      - name: Tests and type check
+        run: |
+          npm test
+          npx tsc --noEmit
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build APK
+        run: eas build --platform android --profile preview --local --non-interactive --output kosen.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kosen-android-apk
+          path: kosen.apk
+          retention-days: 30
+
+      - name: Publish as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-$(date -u +%Y-%m-%d)-${{ github.run_number }}"
+          gh release create "$TAG" kosen.apk \
+            --target "${{ github.sha }}" \
+            --title "Kosen for Android, $(date -u '+%-d %b %Y') (build ${{ github.run_number }})" \
+            --notes "Tap kosen.apk below on your Android phone to download it, then open it to install over the existing app. Built from ${{ github.sha }}." \
+            --latest

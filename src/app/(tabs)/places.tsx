@@ -3,25 +3,24 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Place } from '@/lib/geocode';
 import { moveItem } from '@/lib/reorder';
-import { loadLocations, newId, removeLocation, saveLocations } from '@/lib/storage';
+import { loadLocations, removeLocation, saveLocations } from '@/lib/storage';
 import type { SavedLocation } from '@/lib/types';
-import { AddPlacePanel } from '@/ui/add-place';
-import { PlusIcon } from '@/ui/icons';
 import { NavMenuButton } from '@/ui/nav-menu';
 import { PlaceList } from '@/ui/place-list';
 import { T } from '@/ui/text';
 import { useTheme, PAGE_MAX_WIDTH } from '@/ui/theme';
 import { PageBg } from '@/ui/page';
 
-/** My places: a simple list of names, in the user's own order (approved mock-up 2026-12-08). */
+/**
+ * My locations: the places saved with the heart on a forecast, in the user's own order. Just the
+ * saved list, with no search here (Neil, 2026-12-10), and Edit at the bottom.
+ */
 export default function PlacesScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [places, setPlaces] = useState<SavedLocation[] | null>(null);
   const [editing, setEditing] = useState(false);
-  const [adding, setAdding] = useState(false);
   const [scroll, setScroll] = useState(true);
   // The last place taken off with its heart, so it can be put back (Undo).
   const [undo, setUndo] = useState<{ place: SavedLocation; index: number } | null>(null);
@@ -38,12 +37,6 @@ export default function PlacesScreen() {
     saveLocations(next);
   };
 
-  const add = (p: Place) => {
-    const loc: SavedLocation = { id: newId(), name: p.name, latitude: p.latitude, longitude: p.longitude, createdAt: Date.now() };
-    update([...(places ?? []), loc]);
-    setAdding(false);
-  };
-
   return (
     <PageBg>
       <ScrollView
@@ -56,45 +49,13 @@ export default function PlacesScreen() {
           <T w="bold" style={{ fontSize: 24 }} accessibilityRole="header">
             My locations
           </T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {!!places?.length && (
-              <Pressable
-                onPress={() => {
-                  setEditing(!editing);
-                  setAdding(false);
-                }}
-                accessibilityRole="button"
-                style={[styles.pill, { backgroundColor: t.card }]}
-              >
-                <T w="semibold" style={{ fontSize: 14 }}>
-                  {editing ? 'Done' : 'Edit'}
-                </T>
-              </Pressable>
-            )}
-            <NavMenuButton />
-          </View>
+          <NavMenuButton />
         </View>
 
-        {!editing && (
-          <Pressable
-            onPress={() => setAdding(!adding)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: adding }}
-            style={[styles.add, { borderColor: t.dark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.18)' }]}
-          >
-            <PlusIcon size={20} color={t.text} />
-            <T w="semibold" style={{ fontSize: 15 }}>
-              Add a location
-            </T>
-          </Pressable>
-        )}
-
-        {adding && !editing && <AddPlacePanel onPick={add} />}
-
-        {places && places.length === 0 && !adding && (
+        {places && places.length === 0 && (
           <View style={[styles.empty, { backgroundColor: t.card }]}>
             <T style={{ fontSize: 15, lineHeight: 21 }}>
-              Save the places you shoot. Search by name or postcode, or drop a pin on the map. Tap a place to see its full forecast.
+              No saved locations yet. Search for a place, then tap the heart beside its name on the forecast to keep it here.
             </T>
           </View>
         )}
@@ -142,6 +103,18 @@ export default function PlacesScreen() {
             }}
           />
         )}
+
+        {!!places?.length && (
+          <Pressable
+            onPress={() => setEditing(!editing)}
+            accessibilityRole="button"
+            style={[styles.pill, { backgroundColor: t.card, alignSelf: 'center', marginTop: 6 }]}
+          >
+            <T w="semibold" style={{ fontSize: 14 }}>
+              {editing ? 'Done' : 'Edit list'}
+            </T>
+          </Pressable>
+        )}
       </ScrollView>
     </PageBg>
   );
@@ -151,16 +124,6 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingBottom: 32, gap: 10, maxWidth: PAGE_MAX_WIDTH, width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 4 },
   pill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  add: {
-    minHeight: 48,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
   empty: { borderRadius: 14, padding: 14 },
   undo: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
 });

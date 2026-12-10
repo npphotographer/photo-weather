@@ -20,7 +20,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { searchPlaces, type Place } from '@/lib/geocode';
+import type { Place } from '@/lib/geocode';
+import { usePlaceSearch } from '@/ui/place-search';
 import { markWelcomeSeen } from '@/lib/welcome';
 import { WEB_LAYOUT } from '@/ui/platform';
 import { CalendarIcon, CameraIcon, ChevronIcon, CloudIcon, DroneIcon, SearchIcon, SunIcon } from '@/ui/icons';
@@ -70,7 +71,7 @@ export default function WelcomeScreen() {
   const title = (
     <>
       <T style={[styles.name, wide && styles.nameWide]} accessibilityRole="header">
-        Lumia
+        MyKoki
       </T>
       <T style={[styles.tagline, wide && { fontSize: 22, lineHeight: 30, maxWidth: 520 }]}>
         A weather app built for photographers, by photographers.
@@ -365,45 +366,6 @@ function NavigateIcon() {
       <Path d="M3 11l18-8-8 18-2-8z" />
     </Svg>
   );
-}
-
-/** Search as you type (same sources as Add a place). */
-function usePlaceSearch(q: string) {
-  const [results, setResults] = useState<Place[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const ctrl = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    ctrl.current?.abort();
-    if (q.trim().length < 2) {
-      setResults([]);
-      setBusy(false);
-      setError(null);
-      return;
-    }
-    setBusy(true);
-    const timer = setTimeout(() => {
-      const c = new AbortController();
-      ctrl.current = c;
-      searchPlaces(q, c.signal)
-        .then((r) => {
-          if (c.signal.aborted) return;
-          setResults(r);
-          setError(null);
-          setBusy(false);
-        })
-        .catch(() => {
-          if (c.signal.aborted) return;
-          setResults([]);
-          setError("Couldn't search just now. Check your connection and try again.");
-          setBusy(false);
-        });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [q]);
-
-  return { results, busy, error };
 }
 
 const styles = StyleSheet.create({

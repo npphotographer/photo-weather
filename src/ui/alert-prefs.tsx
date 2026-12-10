@@ -7,13 +7,13 @@ import { useTheme } from './theme';
 
 /**
  * Weather alerts before each booked shoot: 72, 48 and 24 hours (Neil, 2026-12-09: on/off for each,
- * and a 72-hour alert added). The choices are saved now; the alerts themselves are sent once the
+ * and a 72-hour alert added; wording Neil 2026-12-10). The choices are saved now; the alerts themselves are sent once the
  * alerts service is built (stage 6).
  */
 export const ALERTS = [
-  { id: 'h72', label: '72 hours before', sub: 'Early warning, while there is still time to move the shoot' },
-  { id: 'h48', label: '48 hours before', sub: 'Heads-up on the weather for each shoot' },
-  { id: 'h24', label: '24 hours before', sub: 'Full detail at your shoot start time' },
+  { id: 'h72', label: '72 hours before', sub: 'An early heads-up that still allows time to rearrange shoots with your client' },
+  { id: 'h48', label: '48 hours before', sub: "The shoot happens in a couple of days, let's check the weather" },
+  { id: 'h24', label: '24 hours before', sub: 'One last check! Are we go / no go?!' },
 ] as const;
 
 export type AlertId = (typeof ALERTS)[number]['id'];

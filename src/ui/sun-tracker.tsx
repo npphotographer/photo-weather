@@ -473,7 +473,8 @@ export function HeightGraph({ day, time, tz, compact }: { day: SunDay; time: num
 }
 
 const styles = StyleSheet.create({
-  credit: { fontSize: 11, textAlign: 'right', paddingHorizontal: 14, paddingVertical: 6, borderTopWidth: 1 },
+  // Phone: centred under the map (Neil, 2026-12-10); browser: right-aligned.
+  credit: { fontSize: 11, textAlign: WEB_LAYOUT ? 'right' : 'center', paddingHorizontal: 14, paddingVertical: 6, borderTopWidth: 1 },
   zoom: { position: 'absolute', right: 8, bottom: 8, gap: 6 },
   overlay: {
     position: 'absolute',

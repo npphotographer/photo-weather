@@ -47,6 +47,7 @@ import { formatTemp } from '@/lib/units';
 import { BackIcon, ChevronIcon, SearchIcon } from '@/ui/icons';
 import { NavMenuButton } from '@/ui/nav-menu';
 import { SavePlaceButton } from '@/ui/save-place';
+import { SearchNewLocation } from '@/ui/search-overlay';
 
 const HOUR = 3600_000;
 const WEB = WEB_LAYOUT;
@@ -118,6 +119,33 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
     reveal.current = false;
     if (back !== null) requestAnimationFrame(() => scroller.current?.scrollTo({ y: back, animated: true }));
   };
+  // The same for the hours (Neil, 2026-12-10): opening one scrolls it fully into view, closing it
+  // scrolls back, and only one is open at a time.
+  const hoursY = useRef(0);
+  const hourBefore = useRef<number | null>(null);
+  const hourReveal = useRef<number | null>(null);
+  const toggleHour = (time: number) => {
+    if (open === time) {
+      setOpen(null);
+      const back = hourBefore.current;
+      hourBefore.current = null;
+      hourReveal.current = null;
+      if (back !== null) requestAnimationFrame(() => scroller.current?.scrollTo({ y: back, animated: true }));
+      return;
+    }
+    if (hourBefore.current === null) hourBefore.current = scrollY.current;
+    hourReveal.current = time;
+    setOpen(time);
+  };
+  const onHourLayout = (time: number, y: number, h: number) => {
+    if (hourReveal.current !== time || h < 80) return;
+    hourReveal.current = null;
+    const top = hoursY.current + y;
+    const bottom = top + h - viewH.current + 16;
+    // If the row is already in view, leave the page where it is.
+    if (top >= scrollY.current && top + h <= scrollY.current + viewH.current) return;
+    scroller.current?.scrollTo({ y: Math.max(0, Math.min(top - 8, Math.max(bottom, scrollY.current))), animated: true });
+  };
   const onToolsLayout = (y: number, h: number) => {
     toolsBox.current = { y, h };
     if (!reveal.current || !tool || h < 200) return;
@@ -161,6 +189,8 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
                   setDayIndex(i);
                   setOpen(null);
                   reveal.current = false;
+                  hourBefore.current = null;
+                  hourReveal.current = null;
                 }}
               />
               <View style={styles.section}>
@@ -199,7 +229,7 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
                   </Pressable>
                 )}
               </View>
-              <View style={[styles.section, { gap: 6 }]}>
+              <View style={[styles.section, { gap: 6 }]} onLayout={(e) => (hoursY.current = e.nativeEvent.layout.y)}>
                 {day.hours.length === 0 && (
                   <View style={[styles.card, { backgroundColor: t.card, padding: 14 }]}>
                     <T muted style={{ fontSize: 14 }}>
@@ -214,7 +244,8 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
                     day={day}
                     tz={tz}
                     open={open === h.time}
-                    onToggle={() => setOpen(open === h.time ? null : h.time)}
+                    onToggle={() => toggleHour(h.time)}
+                    onLayout={(y, ht) => onHourLayout(h.time, y, ht)}
                   />
                 ))}
               </View>
@@ -237,27 +268,10 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
  */
 function Header({ name, kind, place }: { name: string; kind: ForecastViewProps['kind']; place: SavedLocation | null }) {
   const t = useTheme();
-  if (WEB && kind === 'here') return <View style={{ height: 4 }} />;
   return (
     <View style={[styles.header, WEB && { paddingBottom: 12 }]}>
       <View style={{ flex: 1, gap: 2, marginRight: 12 }}>
-        {kind === 'here' ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <PinIcon size={16} color={t.onBg} />
-            <T style={{ fontSize: 14, color: t.onBg }}>Your location</T>
-          </View>
-        ) : kind === 'spot' ? (
-          <Pressable
-            onPress={() => router.replace('/welcome')}
-            accessibilityRole="button"
-            accessibilityLabel="Search for another place"
-            hitSlop={12}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 24 }}
-          >
-            <SearchIcon size={16} color={t.onBg} />
-            <T style={{ fontSize: 14, color: t.onBg }}>Search again</T>
-          </Pressable>
-        ) : (
+        {kind === 'saved' ? (
           <Pressable
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/places'))}
             accessibilityRole="button"
@@ -268,6 +282,9 @@ function Header({ name, kind, place }: { name: string; kind: ForecastViewProps['
             <BackIcon size={16} color={t.onBg} />
             <T style={{ fontSize: 14, color: t.onBg }}>My locations</T>
           </Pressable>
+        ) : (
+          // Opens a search overlay instead of going back to the welcome page (Neil, 2026-12-10).
+          <SearchNewLocation />
         )}
         {!WEB && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -494,11 +511,27 @@ function MainIcon({ main, t }: { main: MainFactor; t: Theme }) {
   }
 }
 
-function HourRow({ h, day, tz, open, onToggle }: { h: HourScore; day: ForecastDay; tz: string; open: boolean; onToggle: () => void }) {
+function HourRow({
+  h,
+  day,
+  tz,
+  open,
+  onToggle,
+  onLayout,
+}: {
+  h: HourScore;
+  day: ForecastDay;
+  tz: string;
+  open: boolean;
+  onToggle: () => void;
+  onLayout: (y: number, height: number) => void;
+}) {
   const t = useTheme();
   const { units } = useUnits();
   return (
-    <View style={[styles.card, { backgroundColor: t.card, overflow: 'hidden' }]}>
+    <View
+      style={[styles.card, { backgroundColor: t.card, overflow: 'hidden' }]}
+      onLayout={(e) => onLayout(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}>
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.hourHeader}>
         <T w="semibold" style={{ fontSize: 15, width: 48 }}>
           {formatTime(h.time, tz)}

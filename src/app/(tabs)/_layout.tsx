@@ -24,7 +24,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Forecast' }} />
       <Tabs.Screen name="places" options={{ title: 'My locations' }} />
       <Tabs.Screen name="bookings" options={{ title: 'My shoots' }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+      <Tabs.Screen name="settings" options={{ title: 'My settings' }} />
       <Tabs.Screen name="alerts" options={{ title: 'My alerts' }} />
     </Tabs>
   );

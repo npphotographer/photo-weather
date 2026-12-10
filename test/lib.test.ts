@@ -6,7 +6,8 @@ import { buildOpenMeteoUrl, parseOpenMeteo } from '../src/lib/providers/open-met
 import { buildDays } from '../src/lib/days';
 import { cloudLine, hourSummary, rainLine, temperatureLine, visibilityLine, windLine, brightnessSunLine } from '../src/lib/describe';
 import { clearSkyHour } from '../src/lib/light';
-import { droneVerdict, scoreHour, word } from '../src/lib/score';
+import { bestSpell, droneVerdict, scoreHour, spanBand, word, type HourScore } from '../src/lib/score';
+import { moonAt, moonLine, phaseName } from '../src/lib/moon';
 import { dayLight, sunPosition } from '../src/lib/sun';
 import { dayKey, formatClock, formatTime } from '../src/lib/time';
 import type { HourlyPoint } from '../src/lib/types';
@@ -104,43 +105,98 @@ function lit(time: number, brightness: number, sunshine: number, over: Partial<H
 }
 const score = (p: HourlyPoint) => scoreHour(p, LONDON.lat, LONDON.lon);
 
-test('clear, steady sun scores 10 with a sun icon', () => {
+test('clear, steady sun is green for day photography with a sun icon', () => {
   const s = score(lit(MIDSUMMER_NOON, 1, 1));
-  assert.equal(s.score, 10);
+  assert.equal(s.mode, 'day');
+  assert.equal(s.band, 'green');
   assert.equal(s.main, 'sun');
-  assert.equal(word(s.score), 'Excellent');
+  assert.equal(word(s.band), 'Good');
 });
 
-test('bright overcast is good, gloomy is poor', () => {
+test('bright overcast is amber (the next best, Neil), gloomy is red', () => {
   const bright = score(lit(MIDSUMMER_NOON, 0.75, 0, { cloudLow: 100, cloudTotal: 100 }));
-  assert.equal(bright.score, 8);
+  assert.equal(bright.band, 'amber');
   assert.equal(bright.main, 'bright');
   const gloomy = score(lit(MIDSUMMER_NOON, 0.2, 0, { cloudLow: 100, cloudTotal: 100 }));
-  assert.ok(gloomy.score <= 3, `gloomy ${gloomy.score}`);
+  assert.equal(gloomy.band, 'red');
   assert.equal(gloomy.main, 'dull');
 });
 
-test('sun going in and out scores above overcast and below steady sun', () => {
-  const overcast = score(lit(MIDSUMMER_NOON, 0.75, 0, { cloudLow: 100, cloudTotal: 100 }));
-  const broken = score(lit(MIDSUMMER_NOON, 0.8, 0.45, { cloudLow: 50, cloudTotal: 50 }));
-  const steady = score(lit(MIDSUMMER_NOON, 1, 1));
-  assert.ok(broken.score > overcast.score && broken.score < steady.score, `broken ${broken.score}`);
-  for (const s of [0.2, 0.3, 0.5, 0.7]) {
-    const q = score(lit(MIDSUMMER_NOON, 0.5, s, { cloudLow: 50, cloudTotal: 50 })).score;
-    assert.ok(q > overcast.score, `sunshine ${s} scored ${q}`);
-  }
+test('sunny spells and high cloud are amber; thin high cloud with sun stays green', () => {
+  assert.equal(score(lit(MIDSUMMER_NOON, 0.8, 0.45, { cloudLow: 50, cloudTotal: 50 })).band, 'amber');
+  assert.equal(score(lit(MIDSUMMER_NOON, 0.95, 0.9, { cloudHigh: 30, cloudTotal: 30 })).band, 'green');
+  assert.equal(score(lit(MIDSUMMER_NOON, 0.9, 0.8, { cloudHigh: 90, cloudTotal: 90 })).band, 'amber');
 });
 
-test('rain pulls the score down and becomes the hour icon', () => {
+test('rain: light rain amber, moderate or heavy rain red, and rain shows as the hour icon', () => {
+  const light = score(lit(MIDSUMMER_NOON, 1, 1, { precipitation: 0.3, precipProbability: 40 }));
+  assert.equal(light.band, 'amber');
   const wet = score(lit(MIDSUMMER_NOON, 0.4, 0, { precipitation: 2, precipProbability: 90, cloudLow: 100, cloudTotal: 100 }));
-  assert.ok(wet.score <= 2, `wet ${wet.score}`);
+  assert.equal(wet.band, 'red');
   assert.equal(wet.main, 'rain');
 });
 
-test('without radiation data the score falls back to cloud layers', () => {
+test('mist and fog: haze amber, heavy mist or fog red', () => {
+  assert.equal(score(lit(MIDSUMMER_NOON, 1, 1, { visibility: 3000 })).factors.mist, 'amber');
+  const fog = score(lit(MIDSUMMER_NOON, 1, 1, { visibility: 600, humidity: 98 }));
+  assert.equal(fog.band, 'red');
+  assert.equal(fog.main, 'mist');
+  assert.equal(hourSummary(fog), 'Fog');
+});
+
+test('night: every cloud layer, wind, mist and rain count; the moon does not', () => {
+  const midnight = Date.UTC(2026, 11, 9, 0);
+  const clear = score(hour(midnight, { windSpeed: 3, windGust: 6 }));
+  assert.equal(clear.mode, 'night');
+  assert.equal(clear.band, 'green');
+  assert.equal(hourSummary(clear), 'Clear and calm');
+  assert.equal(clear.factors.sun, undefined);
+  assert.equal(score(hour(midnight, { windSpeed: 3, cloudHigh: 40, cloudTotal: 40 })).band, 'amber');
+  assert.equal(score(hour(midnight, { windSpeed: 3, cloudHigh: 90, cloudTotal: 90 })).band, 'red');
+  assert.equal(score(hour(midnight, { windSpeed: 12, windGust: 18 })).band, 'amber');
+  const windy = score(hour(midnight, { windSpeed: 22, windGust: 35 }));
+  assert.equal(windy.band, 'red');
+  assert.equal(windy.main, 'wind');
+});
+
+test('day lasts through golden hour; blue hour belongs to the night', () => {
+  // 9 Dec 2026, London: sunset about 15:52, blue hour about 16:20–16:40.
+  assert.equal(score(hour(Date.UTC(2026, 11, 9, 15))).mode, 'day');
+  assert.equal(score(hour(Date.UTC(2026, 11, 9, 17))).mode, 'night');
+});
+
+test('without radiation data the light falls back to cloud layers', () => {
   const clear = score(hour(MIDSUMMER_NOON));
-  assert.equal(clear.score, 10);
+  assert.equal(clear.band, 'green');
   assert.equal(clear.light.measured, false);
+});
+
+const fake = (band: HourScore['band'], i: number) => ({ band, time: i * 3600_000 }) as HourScore;
+
+test('one good hour cannot make a day green: 3 green daylight hours needed, 2 at night', () => {
+  const oneGreen = ['amber', 'green', 'amber', 'amber', 'red'] as const;
+  assert.equal(spanBand(oneGreen.map(fake), 3), 'amber');
+  assert.equal(spanBand(['green', 'green', 'green', 'red'].map((b, i) => fake(b as HourScore['band'], i)), 3), 'green');
+  assert.equal(spanBand(['red', 'red', 'amber', 'red'].map((b, i) => fake(b as HourScore['band'], i)), 3), 'red');
+  assert.equal(spanBand(['green', 'green'].map((b, i) => fake(b as HourScore['band'], i)), 2), 'green');
+  // Late in the day, fewer hours than needed: all that remain must qualify.
+  assert.equal(spanBand([fake('green', 0)], 3), 'green');
+  assert.equal(spanBand([], 3), null);
+});
+
+test('best spell is the longest green run, else amber', () => {
+  const b = bestSpell(['green', 'amber', 'green', 'green', 'amber'].map((x, i) => fake(x as HourScore['band'], i)));
+  assert.deepEqual(b, { start: 2 * 3600_000, end: 4 * 3600_000, band: 'green', hours: 2 });
+  assert.equal(bestSpell(['red', 'amber', 'red'].map((x, i) => fake(x as HourScore['band'], i)))!.band, 'amber');
+});
+
+test('moon phase, how much is lit, and its next rise or set', () => {
+  assert.equal(phaseName(0), 'New moon');
+  assert.equal(phaseName(0.5), 'Full moon');
+  assert.equal(phaseName(0.8), 'Last quarter');
+  const m = moonAt(Date.UTC(2026, 11, 9, 22), LONDON.lat, LONDON.lon);
+  assert.ok(m.lit >= 0 && m.lit <= 1);
+  assert.match(moonLine(m, 'Europe/London'), /^[A-Z][a-z ]+, \d+% lit, (rises|up until) \d\d:\d\d$/);
 });
 
 test('drone light follows Neil’s gust limits and flags rain first', () => {
@@ -176,7 +232,8 @@ test('no position for a sun that cannot be seen, and short hour summaries', () =
   assert.equal(hourSummary(grey), 'Gloomy');
   assert.equal(hourSummary(score(lit(MIDSUMMER_NOON, 1, 1))), 'Sunny');
   assert.equal(hourSummary(score(lit(MIDSUMMER_NOON, 0.4, 0, { precipitation: 0.5, precipProbability: 80 }))), 'Light rain');
-  assert.equal(hourSummary(score(hour(Date.UTC(2026, 11, 9, 0)))), 'Clear night');
+  assert.equal(hourSummary(score(hour(Date.UTC(2026, 11, 9, 0)))), 'Clear and calm');
+  assert.equal(hourSummary(score(hour(Date.UTC(2026, 11, 9, 0), { windSpeed: 12 }))), 'Clear night');
 });
 
 test('rain line gives chance, strength, start time and length', () => {
@@ -192,16 +249,24 @@ test('rain line gives chance, strength, start time and length', () => {
   assert.equal(rainLine(hours.slice(2), 'Europe/London', end), 'Dry for the rest of the day');
 });
 
-test('15 days build with each day scored by its best hour', () => {
+test('15 days build with a day light, a night light and a 24-hour bar', () => {
   const start = Date.UTC(2026, 11, 9, 0);
   const hours: HourlyPoint[] = [];
-  for (let i = 0; i < 15 * 24; i++) hours.push(hour(start + i * 3600_000, i % 24 === 12 || i % 24 === 0 ? {} : { cloudLow: 100, cloudTotal: 100 }));
+  // Overcast and dull all day except one clear hour at noon; clear nights.
+  for (let i = 0; i < 15 * 24; i++) {
+    const h = i % 24;
+    const night = h < 7 || h > 17;
+    hours.push(hour(start + i * 3600_000, night || h === 12 ? { windSpeed: 3 } : { cloudLow: 100, cloudTotal: 100, precipitation: 1.5, precipProbability: 90 }));
+  }
   const days = buildDays({ providerId: 'x', latitude: LONDON.lat, longitude: LONDON.lon, timezone: 'Europe/London', fetchedAt: 0, hours }, start);
   assert.equal(days.length, 15);
-  // A clear midnight doesn't count towards the day's score: only daylight does.
-  const cloudyDay = buildDays({ providerId: 'x', latitude: LONDON.lat, longitude: LONDON.lon, timezone: 'Europe/London', fetchedAt: 0, hours: hours.map((p, i) => (i % 24 === 12 ? { ...p, cloudLow: 100, cloudTotal: 100 } : p)) }, start);
-  assert.ok(cloudyDay[3].score! < 10, `cloudy day ${cloudyDay[3].score}`);
-  assert.equal(days[3].score, 10);
+  // Neil's bug: one green hour no longer makes the whole day green.
+  assert.equal(days[3].dayBand, 'red');
+  assert.equal(days[3].nightBand, 'green');
+  assert.equal(days[3].bar.length, 24);
+  assert.equal(days[3].bar[12], 'green');
+  assert.equal(days[3].bar[10], 'red');
+  assert.equal(days[3].bestDay!.hours, 1);
   assert.ok(days[3].hours.every((h) => h.time >= days[3].start && h.time < days[3].end));
   // Every hour of the day is shown, night included.
   assert.equal(days[3].hours.length, 24);

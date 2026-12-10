@@ -6,7 +6,7 @@ import type { SavedLocation } from '@/lib/types';
 
 import { ChevronIcon, GripIcon, HeartIcon, PinIcon } from './icons';
 import { T } from './text';
-import { useTheme } from './theme';
+import { useTheme, RADIUS } from './theme';
 
 const ROW = 52;
 const GAP = 6;
@@ -122,6 +122,9 @@ function Row(props: RowProps) {
     styles.row,
     {
       backgroundColor: dragging ? t.cardSolid : t.card,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.border,
+      borderRadius: RADIUS.card,
       zIndex: dragging ? 10 : 0,
       transform: [{ translateY: dragging ? dy : shift }],
     },
@@ -187,11 +190,11 @@ function Row(props: RowProps) {
 }
 
 const styles = StyleSheet.create({
-  row: { borderRadius: 14, height: ROW },
+  row: { borderRadius: 8, height: ROW },
   lifted: { shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
   inner: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12 },
   name: { flex: 1, fontSize: 15 },
   grip: { width: 36, height: ROW, alignItems: 'center', justifyContent: 'center', marginLeft: -6, userSelect: 'none' },
   heart: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: -4 },
-  remove: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: '#c8352e', alignItems: 'center', justifyContent: 'center' },
+  remove: { minHeight: 36, paddingHorizontal: 12, borderRadius: 8, backgroundColor: '#c8352e', alignItems: 'center', justifyContent: 'center' },
 });

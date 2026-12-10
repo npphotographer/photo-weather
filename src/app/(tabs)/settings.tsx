@@ -7,7 +7,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { TEMP_UNITS, WIND_UNITS } from '@/lib/units';
 import { ChevronIcon, MapIcon, MoonIcon, SunIcon, ThermometerIcon, WindIcon } from '@/ui/icons';
 import { T } from '@/ui/text';
-import { useSetNight, useTheme, type Theme, PAGE_MAX_WIDTH } from '@/ui/theme';
+import { useSetNight, useTheme, type Theme, PAGE_MAX_WIDTH, glass } from '@/ui/theme';
 import { useUnits } from '@/ui/units';
 import { NavMenuButton } from '@/ui/nav-menu';
 import { PageBg } from '@/ui/page';
@@ -116,7 +116,7 @@ function Head({ children }: { children: string }) {
 
 function Card({ children }: { children: React.ReactNode }) {
   const t = useTheme();
-  return <View style={[styles.card, { backgroundColor: t.card }]}>{children}</View>;
+  return <View style={[styles.card, glass(t)]}>{children}</View>;
 }
 
 function Line() {
@@ -140,7 +140,7 @@ function Segmented<V extends string>({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      style={[styles.seg, { backgroundColor: t.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}
+      style={[styles.seg, { backgroundColor: t.field }]}
     >
       {options.map((o) => {
         const on = o === value;
@@ -150,7 +150,7 @@ function Segmented<V extends string>({
             onPress={() => onPick(o)}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
-            style={[styles.segBtn, on && { backgroundColor: t.dark ? '#3a4048' : '#ffffff', ...styles.segOn }]}
+            style={[styles.segBtn, on && { backgroundColor: 'rgba(255,255,255,0.18)', ...styles.segOn }]}
           >
             <T w="semibold" style={{ fontSize: 13, color: on ? t.text : t.muted }}>
               {o}
@@ -216,11 +216,11 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   head: { fontSize: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 },
-  card: { marginHorizontal: 16, marginBottom: 8, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 14, gap: 6 },
+  card: { marginHorizontal: 16, marginBottom: 8, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 14, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   label: { flex: 1, fontSize: 14 },
   sub: { fontSize: 12, paddingBottom: 4 },
-  seg: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 12 },
+  seg: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 8 },
   segBtn: { minHeight: 36, paddingHorizontal: 12, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   segOn: { shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
 });

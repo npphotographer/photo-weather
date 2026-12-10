@@ -101,6 +101,15 @@ export function CameraIcon({ size = 24, color, label }: P) {
   );
 }
 
+/** Stars: night photography. */
+export function StarsIcon({ size = 24, color, label }: P) {
+  return (
+    <Svg {...base(size, label)} stroke={color} strokeWidth={1.8} strokeLinejoin="round">
+      <Path d="M12 3l1.5 3.5L17 8l-3.5 1.5L12 13l-1.5-3.5L7 8l3.5-1.5zM18 14l.8 1.7 1.7.8-1.7.8L18 19l-.8-1.7-1.7-.8 1.7-.8zM6 15l.6 1.4 1.4.6-1.4.6L6 19l-.6-1.4L4 17l1.4-.6z" />
+    </Svg>
+  );
+}
+
 export function DroneIcon({ size = 24, color, label }: P) {
   return (
     <Svg {...base(size, label)} stroke={color} strokeWidth={2}>

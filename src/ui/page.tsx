@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useId, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { GlowBackdrop } from './glow';
 import { useTheme } from './theme';
 
 /**
@@ -12,9 +12,9 @@ const OffsetCtx = createContext(0);
 export const PageBgOffset = OffsetCtx.Provider;
 
 /**
- * The page background: plain at night, a soft slate-to-apricot gradient by day (Neil, 2026-12-09:
- * closer in hue and tone to the welcome page). The gradient is sized to the window, so it stays
- * put while the page scrolls over it.
+ * The page background: the still warm (day) or cool (night) glow (Neil, 2026-12-10). It is sized
+ * to the window, so it stays put while the page scrolls over it, and the browser header shows the
+ * top of the same glow.
  */
 export function PageBg({
   children,
@@ -29,26 +29,15 @@ export function PageBg({
   fill?: boolean;
 }) {
   const t = useTheme();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const ctxOffset = useContext(OffsetCtx);
   const top = offset ?? ctxOffset;
-  const g = t.gradient;
+  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   return (
     <View style={[fill && { flex: 1 }, { backgroundColor: t.bg, overflow: 'hidden' }, style]}>
-      {g && (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -top, height, bottom: undefined }]}>
-          <Svg width="100%" height="100%">
-            <Defs>
-              <LinearGradient id="pagebg" x1="0" y1="0" x2="0.25" y2="1">
-                {g.map((c, i) => (
-                  <Stop key={i} offset={i / (g.length - 1)} stopColor={c} />
-                ))}
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#pagebg)" />
-          </Svg>
-        </View>
-      )}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -top, height, bottom: undefined }]}>
+        <GlowBackdrop width={width} height={height} tone={t.glow} lifted={t.lifted} id={`g${id}`} />
+      </View>
       {children}
     </View>
   );

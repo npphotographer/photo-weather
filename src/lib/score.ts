@@ -1,30 +1,37 @@
 import { hourLight, type Light } from './light';
-import { sunPosition } from './sun';
+import { BLUE_HOUR_HIGH, sunPosition } from './sun';
 import type { HourlyPoint } from './types';
 
 /**
- * The photography score: one number out of 10 for each hour, from Cloud,
- * Brightness, Rain and Sun (agreed 2026-12-08). One fixed idea of good light:
- *  - clear, consistent sun is best;
- *  - bright overcast is good (fine outside, great inside);
- *  - sun that goes in and out scores above overcast, below steady sun;
- *  - dull and gloomy light, and rain, pull the score down.
- * Bands: 7–10 green, 4–6 amber, 0–3 red. Thresholds will be tuned on real shoots.
+ * Traffic-light scoring (Neil, 2026-12-10): no numbers, just green, amber or red for each hour,
+ * judged as DAY photography (golden hour and daylight) or NIGHT photography (blue hour and
+ * darkness). Each hour's light is the worst of its factors: green only when every factor is green.
+ * Amber means "some things are fine, others less so: use your judgement".
+ *
+ *  Day:   Cloud, Sun (bright overcast is amber), Mist and fog, Rain.
+ *  Night: Cloud (every layer, high too), Wind, Mist and fog, Rain. The moon is shown as guidance only.
+ *
+ * Thresholds are a starting point, to be tuned on real shoots.
  */
 
 const HOUR = 3600_000;
-const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** The one thing shown on an hour's header: what lowers the score most, or what makes it good. */
-export type MainFactor = 'sun' | 'bright' | 'cloud' | 'dull' | 'rain' | 'twilight' | 'night';
+export type Band = 'green' | 'amber' | 'red';
+export type Mode = 'day' | 'night';
+export type FactorKey = 'cloud' | 'sun' | 'mist' | 'rain' | 'wind';
+export type Word = 'Good' | 'Fair' | 'Poor';
 
-export type Band = 'good' | 'fair' | 'poor';
-export type Word = 'Excellent' | 'Good' | 'Fair' | 'Poor';
+/** The one thing shown on an hour's header: what holds the light back most, or what makes it good. */
+export type MainFactor = 'sun' | 'bright' | 'cloud' | 'dull' | 'rain' | 'mist' | 'wind' | 'twilight' | 'night';
 
 export interface HourScore {
   time: number;
-  score: number;
+  /** The hour's traffic light. */
+  band: Band;
+  /** Day photography or night photography, from the sun's height. */
+  mode: Mode;
+  /** The light for each factor that counts in this mode. */
+  factors: Partial<Record<FactorKey, Band>>;
   main: MainFactor;
   light: Light;
   /** Sun height (degrees) and bearing (degrees from north) at the middle of the hour. */
@@ -33,17 +40,11 @@ export interface HourScore {
   point: HourlyPoint;
 }
 
-export function band(score: number): Band {
-  if (score >= 7) return 'good';
-  if (score >= 4) return 'fair';
-  return 'poor';
-}
+const RANK: Record<Band, number> = { green: 0, amber: 1, red: 2 };
+export const worst = (bands: Band[]): Band => bands.reduce<Band>((a, b) => (RANK[b] > RANK[a] ? b : a), 'green');
 
-export function word(score: number): Word {
-  if (score >= 9) return 'Excellent';
-  if (score >= 7) return 'Good';
-  if (score >= 4) return 'Fair';
-  return 'Poor';
+export function word(b: Band): Word {
+  return b === 'green' ? 'Good' : b === 'amber' ? 'Fair' : 'Poor';
 }
 
 export type RainIntensity = 'light' | 'moderate' | 'heavy';
@@ -65,53 +66,90 @@ export function isWet(p: HourlyPoint): boolean {
   return p.precipitation >= 0.1 || rainChance(p) >= 50;
 }
 
-/** 0–1: how much of the light survives the rain risk. */
-export function rainFactor(p: HourlyPoint): number {
-  const chance = rainChance(p);
-  const intensity = rainIntensity(p.precipitation);
-  if (intensity) {
-    const keep = { light: 0.4, moderate: 0.2, heavy: 0.05 }[intensity];
-    return 1 - (Math.max(chance, 50) / 100) * (1 - keep);
-  }
-  return 1 - (Math.max(0, chance - 20) / 100) * 0.7;
+/** Day photography is golden hour and daylight; blue hour and darkness are night photography. */
+export function modeFor(sunAltitude: number): Mode {
+  return sunAltitude >= BLUE_HOUR_HIGH ? 'day' : 'night';
 }
 
-/** 0–1 quality of the light, from brightness and how steady the sun is. */
-export function lightQuality(l: Light): number {
-  // Overcast: 0.15 when gloomy up to 0.8 (score 8) when bright.
-  const overcast = clamp(0.15 + ((l.brightness - 0.15) * 0.65) / 0.6, 0.15, 0.8);
-  const s = l.sunshine;
-  if (s >= 0.75) return lerp(0.94, 1, (s - 0.75) / 0.25);
-  if (s <= 0.15) return overcast;
-  // Broken sun (in and out) scores above overcast and below steady sun (Neil, 2026-12-09).
-  return lerp(0.851, 0.94, (s - 0.15) / 0.6);
+/* ---- the factors ---- */
+
+/** Rain: dry under 20% chance; drizzle, light rain or a 20%+ chance is amber; moderate or heavy rain is red. */
+export function rainBand(p: HourlyPoint): Band {
+  if (p.precipitation >= 1) return 'red';
+  if (p.precipitation >= 0.1 || rainChance(p) >= 20) return 'amber';
+  return 'green';
 }
 
-/** Around sunrise, sunset and at night, brightness can't be judged: a clear sky is what matters. */
-function twilightQuality(p: HourlyPoint): number {
-  return (1 - (0.7 * p.cloudLow) / 100) * (1 - (0.3 * p.cloudMid) / 100);
+/** Mist and fog, from visibility: over 5 km clear, 2–5 km light haze or mist, under 2 km heavy mist or fog. */
+export function mistBand(p: HourlyPoint): Band | null {
+  if (p.visibility == null) return null;
+  if (p.visibility < 2000) return 'red';
+  if (p.visibility < 5000) return 'amber';
+  return 'green';
+}
+
+/** Low and mid cloud together, percent. */
+const lowMid = (p: HourlyPoint) => 100 * (1 - (1 - p.cloudLow / 100) * (1 - p.cloudMid / 100));
+
+/** Day cloud: none or thin high cloud is green; high cloud or broken low/mid cloud amber; heavy, dull cloud red. */
+export function dayCloudBand(p: HourlyPoint, l: Light): Band {
+  const lm = lowMid(p);
+  if (lm > 75 && l.brightness < 0.6 && l.sunshine < 0.25) return 'red';
+  if (lm >= 25 || p.cloudHigh >= 75) return 'amber';
+  return 'green';
+}
+
+/** Sun: mostly sunny is green; sunny spells or bright overcast amber (Neil: "the next best"); dull or gloomy red. */
+export function sunBand(l: Light): Band {
+  if (l.sunshine >= 0.6) return 'green';
+  if (l.sunshine >= 0.25 || l.brightness >= 0.6) return 'amber';
+  return 'red';
+}
+
+/** Night cloud: every layer counts, high cloud too. Clear under 10%; thin or patchy up to 60%; heavier is red. */
+export function nightCloudBand(p: HourlyPoint): Band {
+  const most = Math.max(p.cloudLow, p.cloudMid, p.cloudHigh, p.cloudTotal);
+  if (most > 60) return 'red';
+  if (most >= 10) return 'amber';
+  return 'green';
+}
+
+/** Night wind (long exposures on a tripod): calm under 8 mph; breezy to 18 mph; windy 19+ or gusts 30+. */
+export function windBand(p: HourlyPoint): Band {
+  if (p.windSpeed >= 19 || p.windGust >= 30) return 'red';
+  if (p.windSpeed >= 8) return 'amber';
+  return 'green';
 }
 
 export function scoreHour(p: HourlyPoint, lat: number, lon: number): HourScore {
   const mid = sunPosition(p.time + HOUR / 2, lat, lon);
   const light = hourLight(p, lat, lon);
-  const twilight = mid.altitude < 2;
-  const night = mid.altitude < -6;
-  const q = twilight ? twilightQuality(p) : lightQuality(light);
-  const r = rainFactor(p);
-  const score = Math.round(clamp(q * r) * 10);
+  const mode = modeFor(mid.altitude);
+  const factors: Partial<Record<FactorKey, Band>> = {};
+  if (mode === 'day') {
+    factors.cloud = dayCloudBand(p, light);
+    // Below the horizon (golden hour's twilight end) there is no sun to judge.
+    if (mid.altitude >= 0) factors.sun = sunBand(light);
+  } else {
+    factors.cloud = nightCloudBand(p);
+    factors.wind = windBand(p);
+  }
+  const mist = mistBand(p);
+  if (mist) factors.mist = mist;
+  factors.rain = rainBand(p);
+  const band = worst(Object.values(factors) as Band[]);
 
-  const rainLoss = q * (1 - r);
-  const lightLoss = 1 - q;
   let main: MainFactor;
-  // A wet hour always shows rain: it is the fact that matters most.
-  if (isWet(p) || (rainLoss > 0.1 && rainLoss >= lightLoss)) main = 'rain';
-  else if (twilight) main = lightLoss > 0.3 ? 'cloud' : night ? 'night' : 'twilight';
-  else if (lightLoss <= 0.15) main = light.sunshine >= 0.5 ? 'sun' : 'bright';
+  const f = factors;
+  if (isWet(p) || f.rain === 'red' || (f.rain === 'amber' && band === 'amber' && RANK[f.cloud!] < 1 && RANK[f.sun ?? 'green'] < 1)) main = 'rain';
+  else if (f.mist && f.mist !== 'green' && RANK[f.mist] >= RANK[band]) main = 'mist';
+  else if (mode === 'night') main = f.wind === 'red' && f.cloud !== 'red' ? 'wind' : f.cloud === 'green' ? 'night' : 'cloud';
+  else if (mid.altitude < 2) main = f.cloud === 'green' ? 'twilight' : 'cloud';
+  else if (light.sunshine >= 0.5) main = 'sun';
   else if (light.sunshine > 0.15) main = 'cloud';
   else main = light.brightness >= 0.6 ? 'bright' : 'dull';
 
-  return { time: p.time, score, main, light, sunAltitude: mid.altitude, sunAzimuth: mid.azimuth, point: p };
+  return { time: p.time, band, mode, factors, main, light, sunAltitude: mid.altitude, sunAzimuth: mid.azimuth, point: p };
 }
 
 /** True when any part of the hour is between the start of morning blue hour and the end of evening blue hour. */
@@ -121,9 +159,52 @@ export function isPhotoHour(time: number, lat: number, lon: number): boolean {
   return Math.max(a, b) >= -6;
 }
 
-/** The day's score is its best hour, so the strip shows where the good light is. */
-export function dayScore(hours: HourScore[]): number | null {
-  return hours.length ? Math.max(...hours.map((h) => h.score)) : null;
+/**
+ * A day's or night's light from its hours, so one good hour can't make a poor day look good:
+ * green with at least `need` green hours, amber with at least `need` amber-or-better hours, else red.
+ * When fewer hours are left than `need`, all of them must qualify. Null when there are none.
+ */
+export function spanBand(hours: HourScore[], need: number): Band | null {
+  if (!hours.length) return null;
+  const n = Math.min(need, hours.length);
+  if (hours.filter((h) => h.band === 'green').length >= n) return 'green';
+  if (hours.filter((h) => h.band !== 'red').length >= n) return 'amber';
+  return 'red';
+}
+
+/** Daylight needs 3 good hours; a night needs 2 (Neil approved, 2026-12-10). */
+export const DAY_HOURS_NEEDED = 3;
+export const NIGHT_HOURS_NEEDED = 2;
+
+export interface BestSpell {
+  start: number;
+  /** End of the last hour. */
+  end: number;
+  band: Band;
+  hours: number;
+}
+
+/** The longest run of back-to-back hours at the best light reached (green, else amber). */
+export function bestSpell(hours: HourScore[]): BestSpell | null {
+  for (const want of ['green', 'amber'] as Band[]) {
+    let best: BestSpell | null = null;
+    let run: HourScore[] = [];
+    const close = () => {
+      if (run.length && (!best || run.length > best.hours))
+        best = { start: run[0].time, end: run[run.length - 1].time + HOUR, band: want, hours: run.length };
+      run = [];
+    };
+    for (const h of hours) {
+      if (h.band === want && (!run.length || h.time === run[run.length - 1].time + HOUR)) run.push(h);
+      else {
+        close();
+        if (h.band === want) run.push(h);
+      }
+    }
+    close();
+    if (best) return best;
+  }
+  return null;
 }
 
 /* ---------------- Drone ---------------- */
@@ -145,7 +226,7 @@ export function cloudBase(p: HourlyPoint): number | null {
   return Math.max(0, 125 * (p.temperature - p.dewPoint));
 }
 
-const RANK: Record<DroneLevel, number> = { green: 0, orange: 1, red: 2 };
+const DRONE_RANK: Record<DroneLevel, number> = { green: 0, orange: 1, red: 2 };
 
 /**
  * Drone light, safety only (Neil's limits for a DJI Mini class drone):
@@ -180,6 +261,6 @@ export function droneVerdict(p: HourlyPoint): DroneVerdict {
   else if (p.temperature < 0) checks.push({ level: 'orange', reason: 'Cold batteries' });
 
   let worst: DroneVerdict = { level: 'green', reason: null };
-  for (const c of checks) if (RANK[c.level] > RANK[worst.level]) worst = c;
+  for (const c of checks) if (DRONE_RANK[c.level] > DRONE_RANK[worst.level]) worst = c;
   return worst;
 }

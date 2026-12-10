@@ -35,10 +35,10 @@ function ActionButton({ label, onPress, primary, disabled, a11y }: { label: stri
       accessibilityLabel={a11y}
       style={[
         styles.button,
-        primary ? { backgroundColor: t.accent } : { backgroundColor: t.dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.07)' },
+        primary ? { backgroundColor: t.accent } : { backgroundColor: t.field, borderWidth: StyleSheet.hairlineWidth, borderColor: t.border },
         disabled && { opacity: 0.45 },
       ]}>
-      <T w="semibold" style={{ fontSize: 13, color: primary ? (t.dark ? '#10201f' : '#ffffff') : t.text }}>
+      <T w="semibold" style={{ fontSize: 13, color: primary ? t.onAccent : t.text }}>
         {label}
       </T>
     </Pressable>
@@ -108,7 +108,7 @@ function LinkForm() {
           autoCorrect={false}
           keyboardType="url"
           accessibilityLabel="Calendar link"
-          style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.dark ? 'rgba(255,255,255,0.06)' : '#ffffff' }]}
+          style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.field }]}
         />
         {cal.busy ? (
           <ActivityIndicator color={t.accent} style={{ width: 80 }} />
@@ -116,7 +116,7 @@ function LinkForm() {
           <ActionButton label="Connect" primary disabled={!text.trim()} a11y="Connect calendar link" onPress={go} />
         )}
       </View>
-      {error && <T style={{ fontSize: 13, lineHeight: 18, color: t.dark ? '#ff8a80' : '#b3261e' }}>{error}</T>}
+      {error && <T style={{ fontSize: 13, lineHeight: 18, color: '#ff9a90' }}>{error}</T>}
       <Pressable onPress={() => setHelp(!help)} accessibilityRole="button" accessibilityState={{ expanded: help }} style={[styles.row, { minHeight: 36, gap: 6 }]}>
         <T w="semibold" style={{ fontSize: 13, color: t.accent }}>
           How to find your Google Calendar link
@@ -177,6 +177,6 @@ export function GoogleCalendarRow() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
-  button: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 14, fontFamily: FONT.regular },
+  button: { minHeight: 40, paddingHorizontal: 14, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 14, fontFamily: FONT.regular },
 });

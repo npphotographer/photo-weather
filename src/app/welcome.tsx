@@ -18,12 +18,14 @@ import {
   type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import type { Place } from '@/lib/geocode';
 import { usePlaceSearch } from '@/ui/place-search';
 import { markWelcomeSeen } from '@/lib/welcome';
+import { GlowBackdrop } from '@/ui/glow';
 import { WEB_LAYOUT } from '@/ui/platform';
+import { useTheme } from '@/ui/theme';
 import { CalendarIcon, CameraIcon, ChevronIcon, CloudIcon, DroneIcon, SearchIcon, SunIcon } from '@/ui/icons';
 import { FONT, T, TITLE_FONT } from '@/ui/text';
 
@@ -34,9 +36,9 @@ import { FONT, T, TITLE_FONT } from '@/ui/text';
  */
 const INK = '#ffffff';
 const SOFT = 'rgba(255,255,255,0.88)';
-const ICON = '#ffd9b0';
-const LINE = 'rgba(255,236,214,0.22)';
-const ORANGE = '#e8873a';
+const ICON = '#f6b46a';
+const LINE = 'rgba(255,255,255,0.14)';
+const ORANGE = '#f2a865';
 
 export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
@@ -151,7 +153,7 @@ export default function WelcomeScreen() {
   const pad = { paddingTop: insets.top + (wide ? 72 : 48), paddingBottom: insets.bottom + 28 };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#1a1410' }}>
+    <View style={{ flex: 1, backgroundColor: '#1d1622' }}>
       <StatusBar style="light" />
       <Backdrop width={width} height={height} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -198,14 +200,15 @@ export default function WelcomeScreen() {
 }
 
 /**
- * Slate-to-warm sky with a low sun glow. Neil (2026-12-10) asked for the movement to be more
- * obvious: the sun now swings across the page every 20 seconds or so, rising as it goes, and
- * breathes in and out; a second, softer rose light drifts the other way. Everything stays still
- * for people who have asked their phone or computer to reduce motion.
+ * A warm glow, not a sun (Neil, 2026-12-10): the shared glow (cool at night) with one extra soft
+ * bloom that drifts slowly across and breathes, and a rose light drifting the other way. Everything
+ * stays still for people who have asked their phone or computer to reduce motion.
  */
 function Backdrop({ width, height }: { width: number; height: number }) {
-  const r = Math.max(width, height) * 0.45;
-  const r2 = Math.max(width, height) * 0.32;
+  const t = useTheme();
+  const cool = t.glow === 'cool';
+  const r = Math.max(width, height) * 0.55;
+  const r2 = Math.max(width, height) * 0.4;
   const drift = useRef(new Animated.Value(0.5)).current;
   const pulse = useRef(new Animated.Value(0)).current;
   const drift2 = useRef(new Animated.Value(0)).current;
@@ -226,17 +229,7 @@ function Backdrop({ width, height }: { width: number; height: number }) {
               Animated.timing(v, { toValue: 0, duration: ms, easing: ease, useNativeDriver: native }),
             ]),
           );
-        loops = [
-          Animated.loop(
-            Animated.sequence([
-              Animated.timing(drift, { toValue: 1, duration: 5_000, easing: ease, useNativeDriver: native }),
-              Animated.timing(drift, { toValue: 0, duration: 10_000, easing: ease, useNativeDriver: native }),
-              Animated.timing(drift, { toValue: 0.5, duration: 5_000, easing: ease, useNativeDriver: native }),
-            ]),
-          ),
-          swing(pulse, 2_400),
-          swing(drift2, 13_000),
-        ];
+        loops = [swing(drift, 11_000), swing(pulse, 4_000), swing(drift2, 14_000)];
         loops.forEach((l) => l.start());
       });
     return () => {
@@ -245,83 +238,40 @@ function Backdrop({ width, height }: { width: number; height: number }) {
     };
   }, [drift, pulse, drift2]);
 
-  // Right across the page, rising well up in the middle of its path.
-  const x = drift.interpolate({ inputRange: [0, 1], outputRange: [width * 0.05 - r, width * 0.95 - r] });
-  const y = drift.interpolate({ inputRange: [0, 0.5, 1], outputRange: [height * 0.56 - r, height * 0.36 - r, height * 0.56 - r] });
-  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1.14] });
-  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] });
-  const x2 = drift2.interpolate({ inputRange: [0, 1], outputRange: [width * 0.9 - r2, width * 0.1 - r2] });
-  const y2 = drift2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [height * 0.2 - r2, height * 0.3 - r2, height * 0.2 - r2] });
-  const opacity2 = drift2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 0.8, 0.35] });
+  const x = drift.interpolate({ inputRange: [0, 1], outputRange: [width * 0.25 - r, width * 0.8 - r] });
+  const y = drift.interpolate({ inputRange: [0, 0.5, 1], outputRange: [height * 0.5 - r, height * 0.4 - r, height * 0.5 - r] });
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.1] });
+  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] });
+  const x2 = drift2.interpolate({ inputRange: [0, 1], outputRange: [width * 0.85 - r2, width * 0.1 - r2] });
+  const y2 = drift2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [height * 0.7 - r2, height * 0.62 - r2, height * 0.7 - r2] });
+  const opacity2 = drift2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.4, 0.85, 0.4] });
+  const bloom = cool ? '#5d88f0' : '#ffb46a';
+  const rose = cool ? '#6a5cc8' : '#e27a66';
+
+  const soft = (id: string, colour: string, size: number, peak: number) => (
+    <Svg width={size * 2} height={size * 2}>
+      <Defs>
+        <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={colour} stopOpacity={peak} />
+          <Stop offset="0.5" stopColor={colour} stopOpacity={peak * 0.4} />
+          <Stop offset="1" stopColor={colour} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect width={size * 2} height={size * 2} fill={`url(#${id})`} />
+    </Svg>
+  );
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-        <Defs>
-          <LinearGradient id="sky" x1="0.2" y1="0" x2="0.8" y2="1">
-            <Stop offset="0" stopColor="#46525e" />
-            <Stop offset="0.42" stopColor="#8c817a" />
-            <Stop offset="0.75" stopColor="#c7804a" />
-            <Stop offset="1" stopColor="#e0893c" />
-          </LinearGradient>
-        </Defs>
-        <Rect width={width} height={height} fill="url(#sky)" />
-      </Svg>
+      <GlowBackdrop width={width} height={height} tone={t.glow} id="welcome" />
       <Animated.View
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width: r2 * 2,
-          height: r2 * 2,
-          opacity: opacity2,
-          transform: [{ translateX: x2 }, { translateY: y2 }],
-        }}>
-        <Svg width={r2 * 2} height={r2 * 2}>
-          <Defs>
-            <RadialGradient id="rose" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#ffb8a0" stopOpacity={0.75} />
-              <Stop offset="0.45" stopColor="#e88a78" stopOpacity={0.3} />
-              <Stop offset="1" stopColor="#e88a78" stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Rect width={r2 * 2} height={r2 * 2} fill="url(#rose)" />
-        </Svg>
+        style={{ position: 'absolute', left: 0, top: 0, opacity: opacity2, transform: [{ translateX: x2 }, { translateY: y2 }] }}>
+        {soft('rose', rose, r2, 0.35)}
       </Animated.View>
       <Animated.View
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width: r * 2,
-          height: r * 2,
-          opacity,
-          transform: [{ translateX: x }, { translateY: y }, { scale }],
-        }}>
-        <Svg width={r * 2} height={r * 2}>
-          <Defs>
-            <RadialGradient id="sun" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#fff0c8" stopOpacity={1} />
-              <Stop offset="0.12" stopColor="#ffc77a" stopOpacity={0.92} />
-              <Stop offset="0.4" stopColor="#f39a45" stopOpacity={0.55} />
-              <Stop offset="1" stopColor="#f39a45" stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Rect width={r * 2} height={r * 2} fill="url(#sun)" />
-        </Svg>
+        style={{ position: 'absolute', left: 0, top: 0, opacity, transform: [{ translateX: x }, { translateY: y }, { scale }] }}>
+        {soft('bloom', bloom, r, 0.45)}
       </Animated.View>
-      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-        <Defs>
-          <LinearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#000000" stopOpacity={0.5} />
-            <Stop offset="0.3" stopColor="#000000" stopOpacity={0} />
-            <Stop offset="0.5" stopColor="#000000" stopOpacity={0} />
-            <Stop offset="0.75" stopColor="#140904" stopOpacity={0.6} />
-            <Stop offset="1" stopColor="#140904" stopOpacity={0.85} />
-          </LinearGradient>
-        </Defs>
-        <Rect width={width} height={height} fill="url(#shade)" />
-      </Svg>
     </View>
   );
 }
@@ -340,8 +290,8 @@ const FEATURES: { icon: ReactNode; label: string }[] = [
 function Features() {
   return (
     <View style={styles.list} accessibilityLabel="Key features">
-      {FEATURES.map((f) => (
-        <View key={f.label} style={styles.item}>
+      {FEATURES.map((f, i) => (
+        <View key={f.label} style={[styles.item, i === 0 && { borderTopWidth: 0 }]}>
           <View style={{ width: 30, alignItems: 'center' }}>{f.icon}</View>
           <T style={styles.itemText}>{f.label}</T>
         </View>
@@ -377,13 +327,20 @@ const styles = StyleSheet.create({
   name: { fontFamily: TITLE_FONT, fontSize: 100, lineHeight: 108, letterSpacing: -3, color: INK },
   nameWide: { fontSize: 140, lineHeight: 150, letterSpacing: -4 },
   tagline: { marginTop: 14, fontSize: 18, lineHeight: 26, color: SOFT, maxWidth: 320 },
-  list: { gap: 2 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 44, borderTopWidth: 1, borderTopColor: LINE },
-  itemText: { fontSize: 18, lineHeight: 24, color: INK },
+  list: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: 'rgba(255,255,255,0.075)',
+    paddingVertical: 4,
+    ...Platform.select({ web: { boxShadow: '0 22px 44px -22px rgba(8,4,0,0.45)', backdropFilter: 'blur(16px)' } as object, default: {} }),
+  },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, paddingHorizontal: 18, borderTopWidth: 1, borderTopColor: LINE },
+  itemText: { fontSize: 16, lineHeight: 22, color: INK, fontFamily: FONT.regular },
   start: {
     alignSelf: 'flex-start',
     height: 56,
-    borderRadius: 28,
+    borderRadius: 8,
     paddingHorizontal: 28,
     backgroundColor: ORANGE,
     flexDirection: 'row',
@@ -400,16 +357,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     height: 56,
-    borderRadius: 28,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255,236,214,0.38)',
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: 'rgba(255,255,255,0.075)',
     paddingHorizontal: 20,
   },
   input: { flex: 1, fontSize: 17, fontFamily: FONT.regular, color: INK, paddingVertical: 12, outlineStyle: 'none' } as object,
   button: {
     height: 56,
-    borderRadius: 28,
+    borderRadius: 8,
     backgroundColor: ORANGE,
     flexDirection: 'row',
     alignItems: 'center',

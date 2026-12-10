@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NavMenuButton } from './nav-menu';
 import { T } from './text';
-import { PAGE_MAX_WIDTH, useTheme } from './theme';
+import { PAGE_MAX_WIDTH, useTheme, glass } from './theme';
 import { PageBg } from './page';
 
 export function Page({ title, children }: { title: string; children: React.ReactNode }) {
@@ -37,7 +37,7 @@ export function Page({ title, children }: { title: string; children: React.React
 
 export function Card({ children, style }: { children: React.ReactNode; style?: object }) {
   const t = useTheme();
-  return <View style={[{ backgroundColor: t.card, borderRadius: 14, padding: 14 }, style]}>{children}</View>;
+  return <View style={[glass(t, { borderRadius: 8, padding: 14 }), style]}>{children}</View>;
 }
 
 export function ComingSoon({ title, text }: { title: string; text: string }) {

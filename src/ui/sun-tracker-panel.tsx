@@ -8,7 +8,7 @@ import { formatTime } from '@/lib/time';
 import { HeightGraph, heightText, SunKey, SunPathMap, TimeSlider } from './sun-tracker';
 import { WEB_LAYOUT } from './platform';
 import { T } from './text';
-import { useTheme } from './theme';
+import { useTheme, glass } from './theme';
 
 const WEB = WEB_LAYOUT;
 
@@ -39,7 +39,7 @@ export function SunTrackerPanel({ lat, lon, dayKey, tz }: { lat: number; lon: nu
 
   if (!day || !sun) {
     return (
-      <View style={[styles.card, { backgroundColor: t.card, padding: 14 }]}>
+      <View style={[styles.card, glass(t, { padding: 14 })]}>
         <T>This place is missing its map position, so the Sun tracker can&apos;t open.</T>
       </View>
     );
@@ -48,7 +48,7 @@ export function SunTrackerPanel({ lat, lon, dayKey, tz }: { lat: number; lon: nu
   const height = heightText(sun.altitude, time, day.apex.time);
 
   return (
-    <View style={[styles.card, { backgroundColor: t.card }, wide && { flexDirection: 'row' }]}>
+    <View style={[styles.card, glass(t), wide && { flexDirection: 'row' }]}>
       <View style={wide ? { width: 320 } : undefined}>
         <View style={WEB ? { padding: 14, paddingBottom: 10, gap: 8 } : { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 2 }}>
           {WEB && (
@@ -111,5 +111,5 @@ function MapStat({ time, height }: { time: string; height: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 14, overflow: 'hidden' },
+  card: { borderRadius: 8, overflow: 'hidden' },
 });

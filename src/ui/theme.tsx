@@ -24,6 +24,10 @@ const day = {
   accent: '#0b6f75',
   dayBar: '#f6e3c8',
   nightBar: '#26324a',
+  /** Tiles inside an open hour. */
+  tile: 'rgba(255,255,255,0.55)',
+  /** Hours already gone on the hour bars. */
+  pastBar: 'rgba(120,100,80,0.28)',
 };
 
 const night: typeof day = {
@@ -39,6 +43,8 @@ const night: typeof day = {
   accent: '#3cc7bd',
   dayBar: '#2c3f66',
   nightBar: '#22304e',
+  tile: 'rgba(255,255,255,0.07)',
+  pastBar: 'rgba(167,180,204,0.22)',
 };
 
 export type Theme = typeof day;
@@ -55,16 +61,16 @@ export const C = {
 };
 
 const BAND: Record<Band, { bg: string; fg: string }> = {
-  good: { bg: '#1e8a46', fg: '#ffffff' },
-  fair: { bg: '#f0b429', fg: '#1c2430' },
-  poor: { bg: '#c8352e', fg: '#ffffff' },
+  green: { bg: '#1e8a46', fg: '#ffffff' },
+  amber: { bg: '#f0b429', fg: '#1c2430' },
+  red: { bg: '#c8352e', fg: '#ffffff' },
 };
 export const bandColours = (b: Band) => BAND[b];
 
 const DRONE: Record<DroneLevel, { bg: string; fg: string }> = {
-  green: BAND.good,
+  green: BAND.green,
   orange: { bg: '#e07b24', fg: '#ffffff' },
-  red: BAND.poor,
+  red: BAND.red,
 };
 export const droneColours = (l: DroneLevel) => DRONE[l];
 

@@ -79,7 +79,7 @@ function hour(time: number, over: Partial<HourlyPoint> = {}): HourlyPoint {
   };
 }
 
-test('booking score: the hour the shoot starts, all-day = best light, too far ahead', () => {
+test('booking light: the hour the shoot starts, all-day = best light, too far ahead', () => {
   const start = Date.UTC(2026, 11, 9, 0);
   const hours: HourlyPoint[] = [];
   for (let i = 0; i < 15 * 24; i++) hours.push(hour(start + i * 3600_000, i % 24 === 9 ? { cloudLow: 100, cloudTotal: 100, precipitation: 3, precipProbability: 90 } : {}));
@@ -90,7 +90,7 @@ test('booking score: the hour the shoot starts, all-day = best light, too far ah
   assert.equal(wet.status, 'ok');
   if (wet.status === 'ok') {
     assert.equal(wet.hour.time, Date.UTC(2026, 11, 11, 9));
-    assert.ok(wet.hour.score <= 3, `wet hour ${wet.hour.score}`);
+    assert.equal(wet.hour.band, 'red');
   }
   const allDay = weatherFor({ id: '2', client: 'B', location: 'Bath', start: Date.UTC(2026, 11, 11), date: '2026-12-11' }, place, f, NOW);
   assert.equal(allDay.status, 'ok');

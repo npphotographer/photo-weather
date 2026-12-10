@@ -1,7 +1,7 @@
 import type { Booking } from './bookings';
 import { buildDays, type ForecastDay } from './days';
 import type { Place } from './geocode';
-import { isPhotoHour, type HourScore } from './score';
+import type { HourScore } from './score';
 import { dayKey } from './time';
 import type { Forecast } from './types';
 
@@ -27,9 +27,9 @@ export function weatherFor(b: Booking, place: Place, f: Forecast, now = Date.now
   }
   let hour: HourScore | undefined;
   if (b.date) {
-    // All-day booking: the best daylight hour, as on the day strip.
-    const light = day.hours.filter((h) => isPhotoHour(h.time, f.latitude, f.longitude));
-    hour = (light.length ? light : day.hours).reduce((a, h) => (h.score > a.score ? h : a));
+    // All-day booking: the start of the day's best daylight, as in the Best daylight line.
+    const best = day.bestDay;
+    hour = (best && day.hours.find((h) => h.time === best.start)) ?? day.hours.find((h) => h.mode === 'day') ?? day.hours[0];
   } else {
     hour = day.hours.find((h) => b.start >= h.time && b.start < h.time + HOUR) ?? day.hours[0];
   }

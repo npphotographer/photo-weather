@@ -122,8 +122,17 @@ export function hourSummary(h: HourScore): string {
     if (intensity) return cap(`${intensity} ${kind}`);
     return rainChance(p) >= 50 ? cap(`${kind} likely`) : `Chance of ${kind}`;
   }
-  if (h.sunAltitude < -6) return h.main === 'cloud' ? 'Cloudy night' : 'Clear night';
+  if (h.main === 'mist') {
+    const fog = (p.visibility ?? 99999) < 1000;
+    return fog ? 'Fog' : (p.humidity ?? 90) >= 85 ? 'Mist' : 'Haze';
+  }
+  if (h.sunAltitude < -6) {
+    if (h.main === 'wind') return 'Windy night';
+    if (h.main === 'cloud') return h.factors.cloud === 'red' ? 'Cloudy night' : p.cloudLow < 10 && p.cloudMid < 10 ? 'Thin high cloud' : 'Patchy cloud';
+    return h.factors.wind === 'green' ? 'Clear and calm' : 'Clear night';
+  }
   if (h.sunAltitude < 2) {
+    if (h.main === 'wind') return 'Windy';
     if (h.main === 'cloud') return 'Cloudy';
     return h.sunAltitude < -4 ? 'Blue hour' : 'Clear twilight';
   }

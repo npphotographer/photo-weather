@@ -8,7 +8,7 @@ import { formatDay, formatTime } from '@/lib/time';
 import { CalendarChoices } from '@/ui/calendar-choices';
 import { CalendarConnect } from '@/ui/calendar-connect';
 import { refreshCalendar, startDemo, useCalendar } from '@/ui/calendar-store';
-import { Badge, HourDetail } from '@/ui/forecast-view';
+import { HourDetail, LightBadge } from '@/ui/forecast-view';
 import { CalendarIcon, ChevronIcon, ClockIcon, PinIcon } from '@/ui/icons';
 import { NavMenuButton } from '@/ui/nav-menu';
 import { T } from '@/ui/text';
@@ -140,7 +140,7 @@ export default function BookingsScreen() {
               No bookings yet
             </T>
             <T muted style={{ fontSize: 13, lineHeight: 18, textAlign: 'center' }}>
-              Connect your calendar above to see your shoots here with a forecast score for each. The app only reads your calendar, and
+              Connect your calendar above to see your shoots here with a traffic-light forecast for each. The app only reads your calendar, and
               never changes it.
             </T>
           </View>
@@ -166,7 +166,8 @@ function when(b: Booking, w: BookingWeather): string {
 
 function BookingRow({ b, w, open, onToggle }: { b: Booking; w: BookingWeather; open: boolean; onToggle: () => void }) {
   const t = useTheme();
-  const score = w.status === 'ok' ? w.hour.score : null;
+  const band = w.status === 'ok' ? w.hour.band : null;
+  const mode = w.status === 'ok' ? w.hour.mode : 'day';
   return (
     <View style={[styles.cardFlat, { backgroundColor: t.card }]}>
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.rowHead}>
@@ -175,7 +176,7 @@ function BookingRow({ b, w, open, onToggle }: { b: Booking; w: BookingWeather; o
             <ActivityIndicator color={t.muted} />
           </View>
         ) : (
-          <Badge score={score} size={40} />
+          <LightBadge band={band} mode={mode} size={40} />
         )}
         <View style={{ flex: 1, gap: 3, minWidth: 0 }}>
           <T w="semibold" style={{ fontSize: 15 }} numberOfLines={2}>
@@ -214,7 +215,7 @@ function BookingDetail({ b, w }: { b: Booking; w: BookingWeather }) {
     w.status === 'loading'
       ? 'Getting the forecast…'
       : w.status === 'later'
-        ? `Too far ahead for the forecast. The score appears from ${formatDay(w.from, w.tz)}.`
+        ? `Too far ahead for the forecast. The light appears from ${formatDay(w.from, w.tz)}.`
         : w.status === 'noplace'
           ? "Couldn't find this place on the map. Adding a postcode or town to the event's location in your calendar will fix it."
           : `Couldn't get the forecast (${w.message}). Pull down to try again.`;

@@ -14,7 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buildDays, type ForecastDay } from '@/lib/days';
 import { brightnessSunLine, cloudLine, hourSummary, rainLine, temperatureLine, visibilityLine, windLine } from '@/lib/describe';
 import { activeProvider } from '@/lib/providers';
-import { band, DRONE_DISCLAIMER, droneVerdict, word, type HourScore, type MainFactor } from '@/lib/score';
+import { moonAt, moonLine } from '@/lib/moon';
+import { DRONE_DISCLAIMER, droneVerdict, word, type Band, type BestSpell, type HourScore, type MainFactor, type Mode } from '@/lib/score';
 import type { DayLight } from '@/lib/sun';
 import { dayLabel, formatTime } from '@/lib/time';
 import {
@@ -30,6 +31,7 @@ import {
   SunIcon,
   SunriseIcon,
   SunsetIcon,
+  StarsIcon,
   ThermometerIcon,
   TwilightIcon,
   WindIcon,
@@ -194,7 +196,7 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
                 }}
               />
               <View style={styles.section}>
-                <LightTimes light={day.light} dayStart={day.start} dayEnd={day.end} tz={tz} />
+                <DayCard day={day} tz={tz} today={days.indexOf(day) === 0} />
               </View>
               <View style={styles.section} onLayout={(e) => onToolsLayout(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -304,16 +306,29 @@ function Header({ name, kind, place }: { name: string; kind: ForecastViewProps['
   );
 }
 
-export function Badge({ score, size }: { score: number | null; size: number }) {
-  const c = score === null ? { bg: '#8a9099', fg: '#fff' } : bandColours(band(score));
+/** A traffic light with a sun (day photography) or moon (night photography) in it: no numbers (Neil, 2026-12-10). */
+export function LightBadge({ band, mode, size }: { band: Band | null; mode: Mode; size: number }) {
+  const c = band === null ? { bg: '#8a9099', fg: '#fff' } : bandColours(band);
+  const what = mode === 'day' ? 'Day photography' : 'Night photography';
+  const icon = Math.round(size * 0.62);
   return (
     <View
-      accessibilityLabel={score === null ? 'No score' : `Score ${score} out of 10`}
+      accessibilityLabel={band === null ? `${what}: no forecast` : `${what}: ${word(band)}`}
       style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}
     >
-      <T w="bold" style={{ fontSize: 15, color: c.fg }}>
-        {score ?? '–'}
-      </T>
+      {mode === 'day' ? <SunIcon size={icon} color={c.fg} /> : <MoonIcon size={icon} color={c.fg} />}
+    </View>
+  );
+}
+
+/** One thin segment per hour, midnight to midnight; hours already gone are faded. */
+function HourBar({ bar, height, gap = 0 }: { bar: (Band | null)[]; height: number; gap?: number }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap, height, borderRadius: gap ? 0 : height / 2, overflow: 'hidden', alignSelf: 'stretch' }}>
+      {bar.map((b, i) => (
+        <View key={i} style={{ flex: 1, borderRadius: gap ? 3 : 0, backgroundColor: b ? bandColours(b).bg : t.pastBar }} />
+      ))}
     </View>
   );
 }
@@ -364,13 +379,19 @@ function DayStrip({ days, selected, tz, onPick }: { days: ForecastDay[]; selecte
               onPress={() => onPick(i)}
               accessibilityRole="button"
               accessibilityState={{ selected: i === selected }}
-              accessibilityLabel={`${l.dow} ${l.num}, best score ${d.score ?? 'none'}`}
+              accessibilityLabel={`${l.dow} ${l.num}: day photography ${d.dayBand ? word(d.dayBand) : 'none'}, night photography ${d.nightBand ? word(d.nightBand) : 'none'}`}
               style={[styles.dayCell, { width: cellW, backgroundColor: t.card, borderColor: i === selected ? t.text : 'transparent' }]}
             >
               <T muted style={{ fontSize: 11 }}>
                 {i === 0 ? 'Today' : `${l.dow} ${l.num}`}
               </T>
-              <Badge score={d.score} size={34} />
+              <View style={{ gap: 4 }}>
+                <LightBadge band={d.dayBand} mode="day" size={26} />
+                <LightBadge band={d.nightBand} mode="night" size={26} />
+              </View>
+              <View style={{ alignSelf: 'stretch', paddingHorizontal: 6, paddingTop: 2 }}>
+                <HourBar bar={d.bar} height={6} />
+              </View>
             </Pressable>
           );
         })}
@@ -396,39 +417,59 @@ const GAP = 8;
 const DAY_MIN = 54;
 const ARROW_W = 36;
 
-/** Colour-coded bar of the whole day plus sunrise/sunset with golden and blue hour times. */
-function LightTimes({ light, dayStart, dayEnd, tz }: { light: DayLight; dayStart: number; dayEnd: number; tz: string }) {
+/**
+ * Today hour by hour (all 24 hours, Neil 2026-12-10), the best daylight and best night, then
+ * sunrise and sunset with the golden and blue hour times underneath (Neil kept those, 2026-12-10).
+ */
+function DayCard({ day, tz, today }: { day: ForecastDay; tz: string; today: boolean }) {
   const t = useTheme();
-  const ms = (d: Date | null) => (d ? d.getTime() : null);
-  const marks = [
-    ms(light.morningBlue[0]),
-    ms(light.morningBlue[1]),
-    ms(light.morningGolden[1]),
-    ms(light.eveningGolden[0]),
-    ms(light.eveningBlue[0]),
-    ms(light.eveningBlue[1]),
-  ];
-  const colours = [t.nightBar, C.blue, C.golden, t.dayBar, C.golden, C.blue, t.nightBar];
-  const segments: { flex: number; colour: string }[] = [];
-  if (marks.every((m) => m !== null)) {
-    const edges = [dayStart, ...(marks as number[]), dayEnd];
-    for (let i = 0; i < colours.length; i++) {
-      const flex = Math.max(0, edges[i + 1] - edges[i]);
-      if (flex > 0) segments.push({ flex, colour: colours[i] });
-    }
-  } else {
-    segments.push({ flex: 1, colour: light.sunrise ? t.dayBar : t.nightBar });
-  }
+  const light = day.light;
   const time = (d: Date | null) => (d ? formatTime(d.getTime(), tz) : '–');
   const range = (r: [Date | null, Date | null]) => `${time(r[0])}–${time(r[1])}`;
+  const spell = (b: BestSpell | null, what: string) => {
+    if (!b) return `No ${what} hours left`;
+    const n = `${b.hours} ${b.band} hour${b.hours === 1 ? '' : 's'}`;
+    return `${formatTime(b.start, tz)}–${formatTime(b.end, tz)}, ${b.band === 'green' ? n : `best is ${n}`}`;
+  };
+  const best = (b: BestSpell | null, what: string) => (b && b.band === 'red' ? `No better than red` : spell(b, what));
   return (
-    <View style={[styles.card, { backgroundColor: t.card, padding: 14, gap: 12 }]}>
-      <View style={styles.bar} accessibilityLabel="Light through the day">
-        {segments.map((s, i) => (
-          <View key={i} style={{ flex: s.flex, backgroundColor: s.colour }} />
-        ))}
+    <View style={[styles.card, { backgroundColor: t.card, padding: 14, gap: 10 }]}>
+      <View style={{ gap: 6 }} accessibilityLabel="Hour by hour light, midnight to midnight">
+        <T muted style={{ fontSize: 11 }}>
+          {today ? 'Today' : dayLabelText(day, tz)}, hour by hour
+        </T>
+        <HourBar bar={day.bar} height={12} gap={2} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          {['00', '06', '12', '18', '24'].map((x) => (
+            <T key={x} muted style={{ fontSize: 10 }}>
+              {x}
+            </T>
+          ))}
+        </View>
       </View>
-      <View style={{ flexDirection: 'row', gap: 12 }}>
+      <View style={styles.row}>
+        <SunIcon size={18} />
+        <T style={{ fontSize: 13, flex: 1 }}>
+          <T w="semibold" style={{ fontSize: 13 }}>
+            Best daylight{' '}
+          </T>
+          <T muted style={{ fontSize: 13 }}>
+            {best(day.bestDay, 'daylight')}
+          </T>
+        </T>
+      </View>
+      <View style={styles.row}>
+        <MoonIcon size={18} color={t.text} />
+        <T style={{ fontSize: 13, flex: 1 }}>
+          <T w="semibold" style={{ fontSize: 13 }}>
+            Best night{' '}
+          </T>
+          <T muted style={{ fontSize: 13 }}>
+            {best(day.bestNight, 'night')}
+          </T>
+        </T>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 12, borderTopWidth: 1, borderTopColor: t.border, paddingTop: 10 }}>
         <View style={{ flex: 1, gap: 6 }}>
           <View style={styles.row}>
             <SunriseIcon />
@@ -452,6 +493,11 @@ function LightTimes({ light, dayStart, dayEnd, tz }: { light: DayLight; dayStart
       </View>
     </View>
   );
+}
+
+function dayLabelText(day: ForecastDay, tz: string): string {
+  const l = dayLabel(day.start + 12 * HOUR, tz);
+  return `${l.dow} ${l.num}`;
 }
 
 function KeyLine({ colour, label, value }: { colour: string; label: string; value: string }) {
@@ -504,6 +550,10 @@ function MainIcon({ main, t }: { main: MainFactor; t: Theme }) {
       return <CloudIcon size={size} color={t.muted} fill={t.dark ? '#5b636e' : '#9aa3ad'} label="Dull light lowers the score" />;
     case 'rain':
       return <RainIcon size={size} label="Rain lowers the score" />;
+    case 'mist':
+      return <EyeIcon size={size} color={t.muted} label="Mist or fog" />;
+    case 'wind':
+      return <WindIcon size={size} color={t.muted} label="Wind" />;
     case 'twilight':
       return <TwilightIcon size={size} label="Twilight" />;
     case 'night':
@@ -536,7 +586,7 @@ function HourRow({
         <T w="semibold" style={{ fontSize: 15, width: 48 }}>
           {formatTime(h.time, tz)}
         </T>
-        <Badge score={h.score} size={36} />
+        <LightBadge band={h.band} mode={h.mode} size={36} />
         <T muted style={{ flex: 1, fontSize: 13, textAlign: 'right' }} numberOfLines={1}>
           {hourSummary(h)}
         </T>
@@ -550,26 +600,57 @@ function HourRow({
   );
 }
 
-function DetailLine({ icon, text }: { icon: React.ReactNode; text: string }) {
+/** One tile of an open hour: icon, name, a plain line, and the factor's light where it counts. */
+function Tile({ icon, title, text, band, wide }: { icon: React.ReactNode; title: string; text: string; band?: Band; wide?: boolean }) {
+  const t = useTheme();
   return (
-    <View style={[styles.row, { gap: 8 }]}>
-      <View style={{ width: 26, alignItems: 'center' }}>{icon}</View>
-      <T style={{ flex: 1, fontSize: 13, lineHeight: 17 }}>{text}</T>
+    <View style={[styles.tile, { backgroundColor: t.tile, flexBasis: wide ? '100%' : WEB ? '30%' : '45%' }]}>
+      <View style={[styles.row, { justifyContent: 'space-between' }]}>
+        {icon}
+        {band && (
+          <View
+            accessibilityLabel={`${title}: ${word(band)}`}
+            style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: bandColours(band).bg }}
+          />
+        )}
+      </View>
+      <T muted style={{ fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase' }}>
+        {title}
+      </T>
+      <T style={{ fontSize: 13, lineHeight: 17 }}>{text}</T>
     </View>
   );
 }
 
 function Pill({ text, bg, fg }: { text: string; bg: string; fg: string }) {
   return (
-    <View style={{ backgroundColor: bg, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 2 }}>
-      <T w="bold" style={{ fontSize: 13, color: fg }}>
+    <View style={{ backgroundColor: bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3 }}>
+      <T w="semibold" style={{ fontSize: 13, color: fg }} numberOfLines={1}>
         {text}
       </T>
     </View>
   );
 }
 
-/** The open hour: every weather line, then Photography and Drone overall. Also used by My bookings. */
+function SummaryTile({ icon, title, pill }: { icon: React.ReactNode; title: string; pill: React.ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.tile, { backgroundColor: t.tile, flexBasis: '45%' }]}>
+      <View style={[styles.row, { justifyContent: 'space-between' }]}>
+        {icon}
+        {pill}
+      </View>
+      <T w="semibold" style={{ fontSize: 14 }}>
+        {title}
+      </T>
+    </View>
+  );
+}
+
+/**
+ * The open hour as tiles (Neil, 2026-12-10), then the photography summary for that time of day
+ * (day OR night, never both) and Drone. Also used by My bookings.
+ */
 export function HourDetail({ h, day, tz, title }: { h: HourScore; day: ForecastDay; tz: string; title?: string }) {
   const t = useTheme();
   const { units } = useUnits();
@@ -577,7 +658,10 @@ export function HourDetail({ h, day, tz, title }: { h: HourScore; day: ForecastD
   const rest = day.from.filter((x) => x.time >= h.time);
   const drone = droneVerdict(p);
   const dc = droneColours(drone.level);
-  const pc = bandColours(band(h.score));
+  const pc = bandColours(h.band);
+  const night = h.mode === 'night';
+  const f = h.factors;
+  const moon = night ? moonAt(h.time, day.latitude, day.longitude) : null;
   return (
     <View style={[styles.detail, { borderTopColor: t.border }]}>
       {title && (
@@ -585,27 +669,27 @@ export function HourDetail({ h, day, tz, title }: { h: HourScore; day: ForecastD
           {title}
         </T>
       )}
-      <DetailLine icon={<CloudIcon size={24} color={t.text} label="Cloud" />} text={cloudLine(p)} />
-      <DetailLine icon={<SunIcon size={24} label="Brightness and sun" />} text={brightnessSunLine(h)} />
-      <DetailLine icon={<DropIcon size={24} label="Rain" />} text={rainLine(rest, tz, day.end)} />
-      <DetailLine icon={<WindIcon size={24} color={t.text} label="Wind" />} text={windLine(p, units)} />
-      <DetailLine icon={<EyeIcon size={24} color={t.text} label="Visibility" />} text={visibilityLine(p)} />
-      <DetailLine icon={<ThermometerIcon size={24} color={t.text} label="Temperature" />} text={temperatureLine(p, units)} />
-      <View style={[styles.row, styles.overall, { borderTopColor: t.border }]}>
-        <CameraIcon size={24} color={t.text} />
-        <T w="semibold" style={{ flex: 1, fontSize: 13 }}>
-          Photography overall:
-        </T>
-        <Pill text={word(h.score)} bg={pc.bg} fg={pc.fg} />
+      <View style={styles.tiles}>
+        <Tile icon={<CloudIcon size={22} color={t.text} />} title="Cloud" text={cloudLine(p)} band={f.cloud} />
+        {night ? (
+          <Tile icon={<MoonIcon size={22} color={t.text} />} title="Moon" text={moonLine(moon!, tz)} />
+        ) : (
+          <Tile icon={<SunIcon size={22} />} title="Sun" text={brightnessSunLine(h)} band={f.sun} />
+        )}
+        <Tile icon={<DropIcon size={22} />} title="Rain" text={rainLine(rest, tz, day.end)} band={f.rain} />
+        <Tile icon={<WindIcon size={22} color={t.text} />} title="Wind" text={windLine(p, units)} band={f.wind} />
+        <Tile icon={<EyeIcon size={22} color={t.text} />} title={night ? 'Mist and fog' : 'Visibility'} text={visibilityLine(p)} band={f.mist} />
+        <Tile icon={<ThermometerIcon size={22} color={t.text} />} title="Temperature" text={temperatureLine(p, units)} />
       </View>
-      <View style={[styles.row, { gap: 8 }]}>
-        <DroneIcon size={24} color={t.text} />
-        <T w="semibold" style={{ flex: 1, fontSize: 13 }}>
-          Drone overall:
-        </T>
-        <Pill text={drone.reason ?? 'OK'} bg={dc.bg} fg={dc.fg} />
+      <View style={styles.tiles}>
+        <SummaryTile
+          icon={night ? <StarsIcon size={24} color={t.text} /> : <CameraIcon size={24} color={t.text} />}
+          title={night ? 'Night photography' : 'Day photography'}
+          pill={<Pill text={word(h.band)} bg={pc.bg} fg={pc.fg} />}
+        />
+        <SummaryTile icon={<DroneIcon size={24} color={t.text} />} title="Drone" pill={<Pill text={drone.reason ?? 'OK'} bg={dc.bg} fg={dc.fg} />} />
       </View>
-      <T muted style={{ fontSize: 11 }}>
+      <T muted style={{ fontSize: 11, lineHeight: 15 }}>
         {DRONE_DISCLAIMER}
       </T>
     </View>
@@ -630,10 +714,10 @@ const styles = StyleSheet.create({
   dayCell: { paddingVertical: 8, borderRadius: 12, borderWidth: 2, alignItems: 'center', gap: 4 },
   section: { paddingHorizontal: 16, paddingVertical: 4, gap: 8 },
   card: { borderRadius: 14 },
-  bar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tool: { flex: 1, paddingVertical: 16, paddingHorizontal: 14, alignItems: 'center', gap: 8, minHeight: 52, borderWidth: 2 },
   hourHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingHorizontal: 14, minHeight: 56 },
-  detail: { borderTopWidth: 1, paddingTop: 8, paddingBottom: 12, paddingHorizontal: 14, gap: 8 },
-  overall: { borderTopWidth: 1, paddingTop: 8 },
+  detail: { borderTopWidth: 1, paddingTop: 12, paddingBottom: 12, paddingHorizontal: 12, gap: 8 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tile: { flexGrow: 1, borderRadius: 12, padding: 12, gap: 6 },
 });

@@ -15,9 +15,6 @@ export const FONT = {
   bold: 'Outfit_600SemiBold',
 } as const;
 
-/** The app name on the welcome page. */
-export const TITLE_FONT = 'Outfit_600SemiBold';
-
 /**
  * A soft dark halo behind every line so the light text keeps its punch over the brightest part of
  * the glow (Neil, 2026-12-10).

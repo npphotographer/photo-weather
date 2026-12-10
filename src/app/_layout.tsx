@@ -1,4 +1,5 @@
 import { Outfit_300Light, Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, useFonts } from '@expo-google-fonts/outfit';
+import { JosefinSans_200ExtraLight, JosefinSans_300Light } from '@expo-google-fonts/josefin-sans';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -11,7 +12,14 @@ import { UnitsRoot } from '@/ui/units';
 import { WEB_HEADER_HEIGHT, WebHeader } from '@/ui/web-header';
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({ Outfit_300Light, Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold });
+  const [loaded, error] = useFonts({
+    Outfit_300Light,
+    Outfit_400Regular,
+    Outfit_500Medium,
+    Outfit_600SemiBold,
+    JosefinSans_200ExtraLight,
+    JosefinSans_300Light,
+  });
   if (!loaded && !error) return null;
   return (
     <ThemeRoot>
@@ -50,7 +58,7 @@ function Navigation() {
               <Stack.Screen name="pick-on-map" options={{ title: 'Search by map' }} />
               <Stack.Screen name="credits" options={{ title: 'Data sources and credits' }} />
               <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
-              <Stack.Screen name="about" options={{ title: 'About MyKoki' }} />
+              <Stack.Screen name="about" options={{ title: 'About Kosen' }} />
             </Stack>
           </View>
         </PageBgOffset>

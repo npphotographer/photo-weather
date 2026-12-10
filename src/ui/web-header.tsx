@@ -34,7 +34,7 @@ export function WebHeader() {
           style={styles.place}>
           <PinIcon size={18} color={t.onBg} />
           <T w="bold" style={{ fontSize: 18, color: t.onBg, flexShrink: 1 }} numberOfLines={1}>
-            {place?.name ?? 'MyKoki'}
+            {place?.name ?? 'Kosen'}
           </T>
         </Pressable>
         {place && onForecast && <SavePlaceButton place={place} />}

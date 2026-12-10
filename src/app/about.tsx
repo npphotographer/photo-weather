@@ -5,7 +5,7 @@ import { PageBg } from '@/ui/page';
 import { T } from '@/ui/text';
 
 /**
- * About MyKoki (Neil, 2026-12-10): background to the founder and the app. PLACEHOLDER words until
+ * About Kosen (Neil, 2026-12-10): background to the founder and the app. PLACEHOLDER words until
  * Neil sends his own; a short version may also go on the welcome page later.
  */
 const SECTIONS: { title: string; body: string }[] = [
@@ -14,7 +14,7 @@ const SECTIONS: { title: string; body: string }[] = [
     body: '[Placeholder] A few lines about the founder: an architecture and interiors photographer working across the UK and overseas, and why the usual weather apps weren\'t enough for planning shoots.',
   },
   {
-    title: 'Why MyKoki',
+    title: 'Why Kosen',
     body: '[Placeholder] What the app is for: one simple score for the light, the sun\'s path and cloud cover, and early warnings for booked shoots, so photographers can plan with confidence and talk to clients sooner.',
   },
   {

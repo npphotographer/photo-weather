@@ -6,6 +6,9 @@ name: Android APK on GitHub
 # Uses the same signing key as the Expo builds, so it installs over the existing app.
 on:
   workflow_dispatch:
+  # Trial run from this branch while it's being set up; removed before merging.
+  push:
+    branches: [claude/android-github-build]
 
 jobs:
   apk:

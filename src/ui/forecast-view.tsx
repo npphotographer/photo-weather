@@ -37,7 +37,7 @@ import {
   WindIcon,
 } from '@/ui/icons';
 import { T } from '@/ui/text';
-import { bandColours, C, droneColours, useTheme, type Theme, PAGE_MAX_WIDTH, glass } from '@/ui/theme';
+import { bandColours, C, droneColours, useTheme, useSunPlace, type Theme, PAGE_MAX_WIDTH, glass } from '@/ui/theme';
 import { CloudMapView } from '@/ui/cloud-map-view';
 import { setCurrentPlace } from '@/ui/current-place';
 import { MapScrollLock, PageBg, useMapScrollLock } from '@/ui/page';
@@ -80,6 +80,10 @@ export function ForecastView({ place, forecast, loading, note, refresh, kind }: 
   const days = useMemo(() => (forecast ? buildDays(forecast) : []), [forecast]);
   const day = days[Math.min(dayIndex, days.length - 1)];
   const tz = forecast?.timezone ?? 'Europe/London';
+  const sunPlace = useSunPlace();
+  useEffect(() => {
+    if (forecast) sunPlace(forecast.latitude, forecast.longitude);
+  }, [forecast?.latitude, forecast?.longitude, sunPlace]);
 
   // The browser header shows the place being looked at (Neil, 2026-12-09).
   useEffect(() => {
@@ -396,9 +400,6 @@ function DayStrip({ days, selected, tz, onPick }: { days: ForecastDay[]; selecte
               <View style={{ gap: 4 }}>
                 <LightBadge band={d.dayBand} mode="day" size={26} />
                 <LightBadge band={d.nightBand} mode="night" size={26} />
-              </View>
-              <View style={{ alignSelf: 'stretch', paddingHorizontal: 6, paddingTop: 2 }}>
-                <HourBar bar={d.bar} height={6} />
               </View>
             </Pressable>
           );

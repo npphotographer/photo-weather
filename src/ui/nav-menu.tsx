@@ -8,7 +8,7 @@ import { BellIcon, CalendarIcon, GearIcon, HomeIcon, PlacesIcon, RestartIcon } f
 import { Overlay } from './overlay';
 import { WEB_LAYOUT } from './platform';
 import { T } from './text';
-import { useTheme } from './theme';
+import { glass, useTheme } from './theme';
 
 /**
  * The menu button sits at the top right of each page in the phone app, and in the fixed header
@@ -40,10 +40,24 @@ const HREF: Record<string, Href> = { places: '/places', shoots: '/bookings', set
 export function NavMenuButton({ force, plain }: { force?: boolean; plain?: boolean } = {}) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
+  const path = usePathname();
+  const place = useCurrentPlace();
   if (!USE_MENU && !force) return null;
+  const home = ITEMS[1];
+  const atHome = home.match(path);
+  const frame = plain ? { borderColor: 'transparent' } : { borderColor: t.border, backgroundColor: t.card };
 
   return (
-    <>
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {/* Quick Home button beside the menu (Neil, 2026-12-10); Home stays in the menu too. */}
+      <Pressable
+        onPress={() => goTo(home, path, place?.href)}
+        accessibilityRole="button"
+        accessibilityLabel="Home"
+        accessibilityState={{ selected: atHome }}
+        style={({ pressed }) => [styles.button, frame, pressed && { opacity: 0.7 }]}>
+        <HomeIcon size={20} color={atHome ? t.accent : plain ? t.onBg : t.text} />
+      </Pressable>
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
@@ -51,7 +65,7 @@ export function NavMenuButton({ force, plain }: { force?: boolean; plain?: boole
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [
           styles.button,
-          plain ? { borderColor: 'transparent' } : { borderColor: t.border, backgroundColor: t.card },
+          frame,
           pressed && { opacity: 0.7 },
         ]}>
         <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={plain ? t.onBg : t.text} strokeWidth={2} strokeLinecap="round">
@@ -59,8 +73,21 @@ export function NavMenuButton({ force, plain }: { force?: boolean; plain?: boole
         </Svg>
       </Pressable>
       {open && <MenuOverlay onClose={() => setOpen(false)} />}
-    </>
+    </View>
   );
+}
+
+/** Opens a menu item's screen (shared by the menu and the quick Home button). */
+function goTo(it: Item, path: string, placeHref: Href | undefined) {
+  if (it.key === 'start') {
+    router.replace('/welcome');
+    return;
+  }
+  if (it.match(path)) return;
+  const href = it.key === 'home' ? (placeHref ?? '/') : HREF[it.key];
+  // A place page sits on top of the screens: step off it first.
+  if ((path.startsWith('/place/') || path.startsWith('/spot')) && router.canGoBack() && it.key !== 'home') router.back();
+  router.navigate(href);
 }
 
 const NATIVE = Platform.OS !== 'web';
@@ -93,19 +120,11 @@ function MenuTiles({ close }: { close: (then?: () => void) => void }) {
 
   const go = (it: Item) => {
     if (it.match(path) && it.key !== 'start') return close();
-    close(() => {
-      if (it.key === 'start') {
-        router.replace('/welcome');
-        return;
-      }
-      const href = it.key === 'home' ? (place?.href ?? '/') : HREF[it.key];
-      // A place page sits on top of the screens: step off it first.
-      if ((path.startsWith('/place/') || path.startsWith('/spot')) && router.canGoBack() && it.key !== 'home') router.back();
-      router.navigate(href);
-    });
+    close(() => goTo(it, path, place?.href));
   };
 
-  const onBg = '#ffffff';
+  const t = useTheme();
+  const onBg = t.text;
   return (
     <View style={styles.middle} pointerEvents="box-none">
       <View accessibilityRole="menu" style={[styles.grid, { width: gridW }]}>
@@ -129,10 +148,11 @@ function MenuTiles({ close }: { close: (then?: () => void) => void }) {
                 accessibilityState={{ selected: on }}
                 style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
                   styles.tile,
-                  { backgroundColor: on ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.10)', borderColor: on ? '#ffd9b0' : 'rgba(255,255,255,0.14)' },
-                  (pressed || hovered) && { backgroundColor: 'rgba(255,255,255,0.2)' },
+                  glass(t, { borderRadius: 8 }),
+                  on && { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: t.accent, borderWidth: 1 },
+                  (pressed || hovered) && { backgroundColor: 'rgba(255,255,255,0.16)' },
                 ]}>
-                {it.icon(on ? '#ffd9b0' : onBg)}
+                {it.icon(on ? t.accent : onBg)}
                 <T w="medium" style={{ fontSize: 16, color: onBg, textAlign: 'center' }}>
                   {it.label}
                 </T>
@@ -151,8 +171,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   tile: {
     aspectRatio: 1.15,
-    borderRadius: 8,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,

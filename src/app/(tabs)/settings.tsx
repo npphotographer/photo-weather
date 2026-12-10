@@ -7,7 +7,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { TEMP_UNITS, WIND_UNITS } from '@/lib/units';
 import { ChevronIcon, MapIcon, MoonIcon, SunIcon, ThermometerIcon, WindIcon } from '@/ui/icons';
 import { T } from '@/ui/text';
-import { useSetNight, useTheme, type Theme, PAGE_MAX_WIDTH, glass } from '@/ui/theme';
+import { useThemeChoice, useTheme, type Theme, PAGE_MAX_WIDTH, glass } from '@/ui/theme';
 import { useUnits } from '@/ui/units';
 import { NavMenuButton } from '@/ui/nav-menu';
 import { PageBg } from '@/ui/page';
@@ -18,7 +18,7 @@ import { PageBg } from '@/ui/page';
  */
 export default function SettingsScreen() {
   const t = useTheme();
-  const setNight = useSetNight();
+  const [choice, setChoice] = useThemeChoice();
   const { units, setUnits } = useUnits();
   const insets = useSafeAreaInsets();
   const version = Constants.expoConfig?.version ?? '1.0.0';
@@ -40,8 +40,18 @@ export default function SettingsScreen() {
             <T w="semibold" style={styles.label}>
               Theme
             </T>
-            <Segmented options={['Day', 'Night']} value={t.dark ? 'Night' : 'Day'} onPick={(v) => setNight(v === 'Night')} label="Theme" />
+            <Segmented
+              options={['Auto', 'Day', 'Night']}
+              value={choice === 'auto' ? 'Auto' : choice === 'night' ? 'Night' : 'Day'}
+              onPick={(v) => setChoice(v === 'Auto' ? 'auto' : v === 'Night' ? 'night' : 'day')}
+              label="Theme"
+            />
           </View>
+          {choice === 'auto' && (
+            <T muted style={{ fontSize: 13, paddingBottom: 10 }}>
+              Auto switches to the night look at sunset and back at sunrise, for the place you're looking at.
+            </T>
+          )}
           <Line />
           <View style={[styles.row, { paddingVertical: 4 }]}>
             <MapIcon size={24} color={t.text} />

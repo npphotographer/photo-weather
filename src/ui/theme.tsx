@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, useColorScheme } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet } from 'react-native';
+import * as SunCalc from 'suncalc';
 
 import type { Band, DroneLevel } from '@/lib/score';
 
@@ -17,10 +18,11 @@ const day = {
   /** The day glow is lifted so it reads as daytime; night keeps the dusky base. */
   lifted: true,
   onBg: '#fff7ef',
-  card: 'rgba(255,255,255,0.075)',
+  /** Smoked glass: a faint dark tint keeps white text crisp over the bright glow (Neil, 2026-12-10). */
+  card: 'rgba(42,20,8,0.16)',
   cardSolid: '#3e2519',
   text: '#fff7ef',
-  muted: 'rgba(255,240,228,0.72)',
+  muted: 'rgba(255,240,228,0.84)',
   border: 'rgba(255,255,255,0.22)',
   accent: '#f6b46a',
   /** Text and icons on the accent colour. */
@@ -44,7 +46,7 @@ const night: typeof day = {
   card: 'rgba(255,255,255,0.07)',
   cardSolid: '#1f1820',
   text: '#f3f4fb',
-  muted: 'rgba(226,230,245,0.72)',
+  muted: 'rgba(226,230,245,0.8)',
   border: 'rgba(255,255,255,0.20)',
   accent: '#a9c3ff',
   onAccent: '#10162a',
@@ -102,32 +104,64 @@ const DRONE: Record<DroneLevel, { bg: string; fg: string }> = {
 export const droneColours = (l: DroneLevel) => DRONE[l];
 
 const KEY = 'pw.theme.v1';
+const PLACE_KEY = 'pw.sunplace.v1';
+
+export type ThemeChoice = 'auto' | 'day' | 'night';
 
 interface ThemeState {
   t: Theme;
+  choice: ThemeChoice;
   toggle: () => void;
-  setNight: (night: boolean) => void;
+  setChoice: (c: ThemeChoice) => void;
+  setSunPlace: (lat: number, lon: number) => void;
 }
 
-const Ctx = createContext<ThemeState>({ t: day, toggle: () => {}, setNight: () => {} });
+const Ctx = createContext<ThemeState>({ t: day, choice: 'auto', toggle: () => {}, setChoice: () => {}, setSunPlace: () => {} });
 
-/** One day/night theme for every screen. Starts from the phone's setting; the toggle is remembered. */
+/** Middle of Great Britain, used until a forecast has been opened. */
+const FALLBACK = { lat: 53.5, lon: -1.5 };
+
+/** True from sunset to sunrise at the place (the sun's upper edge below the horizon). */
+export function isAfterSunset(at: Date, lat: number, lon: number): boolean {
+  return SunCalc.getPosition(at, lat, lon).altitude * (180 / Math.PI) < -0.833;
+}
+
+/**
+ * One day/night theme for every screen. "Auto" (the default) follows the sun at the place last
+ * forecast: night look from sunset to sunrise (Neil, 2026-12-10). Picking Day or Night in Settings,
+ * or the header button, fixes it until Auto is picked again.
+ */
 export function ThemeRoot({ children }: { children: ReactNode }) {
-  const system = useColorScheme();
-  const [choice, setChoice] = useState<'day' | 'night' | null>(null);
+  const [choice, setChoiceState] = useState<ThemeChoice>('auto');
+  const [place, setPlace] = useState(FALLBACK);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     AsyncStorage.getItem(KEY).then((v) => {
-      if (v === 'day' || v === 'night') setChoice(v);
+      if (v === 'day' || v === 'night' || v === 'auto') setChoiceState(v);
     });
+    AsyncStorage.getItem(PLACE_KEY).then((v) => {
+      try {
+        const p = v ? JSON.parse(v) : null;
+        if (p && typeof p.lat === 'number' && typeof p.lon === 'number') setPlace(p);
+      } catch {}
+    });
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
   }, []);
-  const isNight = choice ? choice === 'night' : system === 'dark';
-  const setNight = (n: boolean) => {
-    const next = n ? 'night' : 'day';
-    setChoice(next);
-    AsyncStorage.setItem(KEY, next);
+  const autoNight = isAfterSunset(new Date(now), place.lat, place.lon);
+  const isNight = choice === 'auto' ? autoNight : choice === 'night';
+  const setChoice = (c: ThemeChoice) => {
+    setChoiceState(c);
+    AsyncStorage.setItem(KEY, c);
   };
-  const toggle = () => setNight(!isNight);
-  return <Ctx.Provider value={{ t: isNight ? night : day, toggle, setNight }}>{children}</Ctx.Provider>;
+  const toggle = () => setChoice(isNight ? 'day' : 'night');
+  const setSunPlace = useCallback((lat: number, lon: number) => {
+    setPlace((p) => (Math.abs(p.lat - lat) < 0.01 && Math.abs(p.lon - lon) < 0.01 ? p : { lat, lon }));
+    AsyncStorage.setItem(PLACE_KEY, JSON.stringify({ lat, lon }));
+  }, []);
+  return (
+    <Ctx.Provider value={{ t: isNight ? night : day, choice, toggle, setChoice, setSunPlace }}>{children}</Ctx.Provider>
+  );
 }
 
 export function useTheme(): Theme {
@@ -138,7 +172,13 @@ export function useThemeToggle(): () => void {
   return useContext(Ctx).toggle;
 }
 
-/** Sets the theme directly (the Day / Night choice in Settings). */
-export function useSetNight(): (night: boolean) => void {
-  return useContext(Ctx).setNight;
+/** The Auto / Day / Night choice in Settings. */
+export function useThemeChoice(): [ThemeChoice, (c: ThemeChoice) => void] {
+  const c = useContext(Ctx);
+  return [c.choice, c.setChoice];
+}
+
+/** The forecast tells the theme where the sun is, so Auto follows that place's sunset. */
+export function useSunPlace(): (lat: number, lon: number) => void {
+  return useContext(Ctx).setSunPlace;
 }

@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { GlowBackdrop } from './glow';
 import { CloseIcon } from './icons';
 import { T } from './text';
 import { useTheme } from './theme';
@@ -49,22 +49,14 @@ export function Overlay({
     });
   };
 
-  const sky = t.dark ? ['#0b1430', '#13234a', '#1c2f5e'] : ['#3b4652', '#7d726b', '#c27a45'];
+  const { width, height } = useWindowDimensions();
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={() => close()} statusBarTranslucent navigationBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: sky[1] }]} />
-        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-          <Defs>
-            <LinearGradient id="overlaysky" x1="0.1" y1="0" x2="0.6" y2="1">
-              {sky.map((c, i) => (
-                <Stop key={c} offset={i / (sky.length - 1)} stopColor={c} />
-              ))}
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#overlaysky)" />
-        </Svg>
+        {/* The same glow as the pages behind it (Neil, 2026-12-10). */}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: t.bg }]} />
+        <GlowBackdrop width={width} height={height} tone={t.glow} lifted={t.lifted} id="overlay" />
         {dismissOnBackdrop && <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel="Close" />}
 
         <View style={[styles.top, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">

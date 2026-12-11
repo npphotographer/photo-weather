@@ -25,16 +25,16 @@ import { markWelcomeSeen } from '@/lib/welcome';
 import { GlowBackdrop } from '@/ui/glow';
 import { WEB_LAYOUT } from '@/ui/platform';
 import { glass, useTheme } from '@/ui/theme';
-import { CalendarIcon, CameraIcon, CloudIcon, DroneIcon, SearchIcon, SunIcon } from '@/ui/icons';
+import { SearchIcon } from '@/ui/icons';
 import { FONT, T } from '@/ui/text';
-import { Wordmark, WORDMARK_HEADING_FONT } from '@/ui/wordmark';
+import { Wordmark, WORDMARK_INSET, wordmarkWidth } from '@/ui/wordmark';
 
 /**
- * Welcome page, shown each time the app opens (Kosen mock-up v3, approved 2026-12-10): it opens on
- * black, the KOSEN name fades in mid-screen, the macron drops onto the O, then who it's for, the
- * glow (warm by day, cool at night) and "Let's get started". Scrolling lifts the name to the top,
- * shows the six features as a plain white list, then the location search. No orange boxes, so it
- * works in both themes.
+ * Welcome page, shown each time the app opens (Kosen mock-up v3, 2026-12-10, with Neil's changes of
+ * 2026-12-11): it opens on black, the KOSEN name fades in mid-screen, the macron drops onto the O,
+ * then the line about who it's for (left-aligned, Outfit ExtraLight), the glow (warm by day, cool
+ * at night) and "Let's get started". Scrolling leaves the name in place, slides that line up and
+ * away, and brings in the location search below the name, all left-aligned under its K.
  */
 const INK = '#ffffff';
 const SOFT = 'rgba(255,255,255,0.88)';
@@ -55,12 +55,13 @@ export default function WelcomeScreen() {
   const input = useRef<TextInputInstance>(null);
   const [viewH, setViewH] = useState(height);
 
-  // Sizes: the name mid-screen, then at the top once scrolled.
+  // The name sits mid-screen and stays there (Neil, 2026-12-11). The words below it line up with
+  // the stem of its K, and run on towards the right edge.
   const size = wide ? 112 : 64;
-  const topScale = 0.6;
   const nameTop = Math.round(viewH * 0.42 - size / 2);
-  const nameTopScrolled = insets.top + (WEB_LAYOUT ? 28 : 20);
-  const lift = viewH * 0.75;
+  const textLeft = Math.round((width - wordmarkWidth(size)) / 2 + WORDMARK_INSET * size);
+  const textWidth = Math.min(width - textLeft - 24, Math.max(wordmarkWidth(size) - 2 * WORDMARK_INSET * size, 420));
+  const textColumn = { marginLeft: textLeft, width: textWidth } as const;
 
   // The opening (Neil, 2026-12-10): black, the name fades in letter by letter, the macron drops and
   // the O shrinks under it, then the line about who it's for. As that appears the glow comes up and
@@ -118,9 +119,8 @@ export default function WelcomeScreen() {
     router.push({ pathname: '/spot', params: { name: p.name, lat: p.latitude, lon: p.longitude } });
   };
 
-  // Scrolling lifts the name to the top (still centred) and fades the opening words as it meets them.
-  const nameY = scrollY.interpolate({ inputRange: [0, lift], outputRange: [nameTop, nameTopScrolled], extrapolate: 'clamp' });
-  const nameScale = scrollY.interpolate({ inputRange: [0, lift], outputRange: [1, topScale], extrapolate: 'clamp' });
+  // Scrolling leaves the name where it is; the line under it slides up and fades out (Neil, 2026-12-11).
+  const tagLift = scrollY.interpolate({ inputRange: [0, viewH * 0.25], outputRange: [0, -28], extrapolate: 'clamp' });
   const fadeOut = (end: number) => scrollY.interpolate({ inputRange: [0, end], outputRange: [1, 0], extrapolate: 'clamp' });
   const reveal = (from: number, to: number) =>
     scrollY.interpolate({ inputRange: [viewH * from, viewH * to], outputRange: [0, 1], extrapolate: 'clamp' });
@@ -148,8 +148,6 @@ export default function WelcomeScreen() {
     </View>
   );
 
-  const scrolledNameBottom = nameTopScrolled + size * topScale;
-  const column = { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 24 } as const;
 
   return (
     <View style={{ flex: 1, backgroundColor: BLACK }}>
@@ -165,18 +163,8 @@ export default function WelcomeScreen() {
           onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}>
-          {/* 1: the opening. The name itself floats above the scroll, so it can glide to the top. */}
+          {/* 1: the opening. The name and the line under it float above the scroll. */}
           <View style={{ height: viewH }}>
-            <Animated.View
-              style={[
-                { position: 'absolute', left: 24, right: 24, top: nameTop + size + (wide ? 36 : 28), alignItems: 'center' },
-                { opacity: Animated.multiply(tagIn, fadeOut(viewH * 0.16)) },
-                { transform: [{ translateY: tagIn.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] },
-              ]}>
-              <T style={[styles.tagline, wide && { fontSize: 22, lineHeight: 34 }]}>
-                {'A weather app.\nBuilt for photographers,\nby a photographer.'}
-              </T>
-            </Animated.View>
             <Animated.View
               style={[
                 { position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 32, alignItems: 'center' },
@@ -193,20 +181,9 @@ export default function WelcomeScreen() {
               </Pressable>
             </Animated.View>
           </View>
-          {/* 2: what it does, then the search at the bottom. */}
-          <View style={[column, { minHeight: viewH, paddingTop: scrolledNameBottom + 36, paddingBottom: insets.bottom + 32 }]}>
-            <View style={{ alignSelf: 'center' }} accessibilityLabel="Key features">
-              {FEATURES.map((f, i) => (
-                <Animated.View
-                  key={f.label}
-                  style={[styles.item, { opacity: reveal(0.45 + i * 0.05, 0.75 + i * 0.05), transform: [{ translateY: rise(0.45 + i * 0.05, 0.75 + i * 0.05) }] }]}>
-                  <View style={{ width: 30, alignItems: 'center' }}>{f.icon}</View>
-                  <T style={styles.itemText}>{f.label}</T>
-                </Animated.View>
-              ))}
-            </View>
-            <View style={{ flex: 1, minHeight: 40 }} />
-            <Animated.View style={[styles.searchBox, { opacity: reveal(0.7, 1), transform: [{ translateY: rise(0.7, 1) }] }]}>
+          {/* 2: the search, just below the name. */}
+          <View style={{ minHeight: viewH, paddingTop: nameTop + size + (wide ? 56 : 44), paddingBottom: insets.bottom + 32 }}>
+            <Animated.View style={[styles.searchBox, textColumn, { opacity: reveal(0.5, 0.95), transform: [{ translateY: rise(0.5, 0.95) }] }]}>
               <T style={[styles.enter, wide && { fontSize: 36, lineHeight: 44 }]} accessibilityRole="header">
                 Enter shoot location
               </T>
@@ -237,18 +214,25 @@ export default function WelcomeScreen() {
           </View>
         </Animated.ScrollView>
       </KeyboardAvoidingView>
-      {/* The name, above everything; it never takes touches. */}
+      {/* The name and the line under it, above everything; they never take touches. */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: nameTop, alignItems: 'center' }}>
+        <Wordmark size={size} letters={letters} macron={macron} oShrink={oShrink} />
+      </View>
       <Animated.View
         pointerEvents="none"
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          top: 0,
-          alignItems: 'center',
-          transform: [{ translateY: nameY }, { translateY: -size / 2 }, { scale: nameScale }, { translateY: size / 2 }],
-        }}>
-        <Wordmark size={size} letters={letters} macron={macron} oShrink={oShrink} />
+        style={[
+          textColumn,
+          { position: 'absolute', left: 0, top: nameTop + size + (wide ? 36 : 28) },
+          { opacity: Animated.multiply(tagIn, fadeOut(viewH * 0.22)) },
+          {
+            transform: [
+              { translateY: Animated.add(tagIn.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }), tagLift) },
+            ],
+          },
+        ]}>
+        <T style={[styles.tagline, wide && { fontSize: 22, lineHeight: 34 }]}>
+          {'A weather app.\nBuilt for photographers,\nby a photographer.'}
+        </T>
       </Animated.View>
     </View>
   );
@@ -366,26 +350,6 @@ function Backdrop({ width, height }: { width: number; height: number }) {
   );
 }
 
-/** Neil's wording and order (2026-12-10). */
-const FEATURES: { icon: ReactNode; label: string }[] = [
-  { icon: <CameraIcon size={24} color={ICON} />, label: 'Forecasts in photo terms' },
-  { icon: <TrafficLight />, label: 'Traffic-light scoring' },
-  { icon: <SunIcon size={24} color={ICON} />, label: 'Sun tracker' },
-  { icon: <CloudIcon size={24} color={ICON} />, label: 'Cloud map' },
-  { icon: <CalendarIcon size={24} color={ICON} />, label: 'Alerts for booked shoots' },
-  { icon: <DroneIcon size={24} color={ICON} />, label: 'Drone flying guidance' },
-];
-
-function TrafficLight() {
-  return (
-    <View style={{ height: 24, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-      {['#e0483f', '#f0b429', '#2fae5f'].map((c) => (
-        <View key={c} style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: c }} />
-      ))}
-    </View>
-  );
-}
-
 function NavigateIcon() {
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth={1.6} strokeLinejoin="round">
@@ -395,11 +359,9 @@ function NavigateIcon() {
 }
 
 const styles = StyleSheet.create({
-  tagline: { fontSize: 18, lineHeight: 28, color: SOFT, textAlign: 'center' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 46 },
-  itemText: { fontSize: 17, lineHeight: 22, color: INK, fontFamily: FONT.regular },
+  tagline: { fontFamily: 'Outfit_200ExtraLight', fontSize: 19, lineHeight: 28, color: SOFT },
   start: { minHeight: 56, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  enter: { fontFamily: WORDMARK_HEADING_FONT, fontSize: 28, lineHeight: 36, letterSpacing: 1, color: INK, textAlign: 'center', marginBottom: 4 },
+  enter: { fontSize: 32, lineHeight: 40, color: INK, marginBottom: 4 },
   results: { borderTopWidth: 1, marginTop: 4 },
   result: { paddingVertical: 12, minHeight: 48, borderBottomWidth: 1, gap: 2, justifyContent: 'center' },
   message: { fontSize: 14, color: SOFT, paddingVertical: 12 },
@@ -419,7 +381,7 @@ const styles = StyleSheet.create({
     height: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     paddingHorizontal: 20,
     gap: 10,
   },

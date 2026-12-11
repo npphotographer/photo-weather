@@ -3,13 +3,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { toBookings, type Booking } from '@/lib/bookings';
+import { explainEmpty, toBookings, type Booking, type EmptyReason } from '@/lib/bookings';
 import { formatDay, formatTime } from '@/lib/time';
 import { CalendarChoices } from '@/ui/calendar-choices';
 import { CalendarConnect } from '@/ui/calendar-connect';
-import { refreshCalendar, startDemo, useCalendar } from '@/ui/calendar-store';
+import { hideBookings, refreshCalendar, startDemo, unhideBookings, useCalendar } from '@/ui/calendar-store';
 import { HourDetail, LightBadge } from '@/ui/forecast-view';
-import { CalendarIcon, ChevronIcon, ClockIcon, PinIcon } from '@/ui/icons';
+import { CalendarIcon, CheckIcon, ChevronIcon, ClockIcon, PinIcon } from '@/ui/icons';
 import { NavMenuButton } from '@/ui/nav-menu';
 import { T } from '@/ui/text';
 import { PAGE_MAX_WIDTH, useTheme, glass } from '@/ui/theme';
@@ -29,6 +29,16 @@ export default function BookingsScreen() {
   const cal = useCalendar();
   const { demo } = useLocalSearchParams<{ demo?: string }>();
   const [open, setOpen] = useState<string | null>(null);
+  // Select and remove shoots from the list (Neil, 2026-12-11).
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [removed, setRemoved] = useState<string[] | null>(null);
+  // Shoots drop off once they are over, so the list is checked again every minute.
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   // Browser preview with sample bookings: /bookings?demo=1
   useEffect(() => {
@@ -43,9 +53,23 @@ export default function BookingsScreen() {
   );
 
   const bookings = useMemo(
-    () => (cal.connected ? toBookings(cal.events, { calendars: cal.selected, filter: cal.filter }) : []),
-    [cal.connected, cal.events, cal.selected, cal.filter],
+    () => (cal.connected ? toBookings(cal.events, { calendars: cal.selected, filter: cal.filter, hidden: cal.hidden, now }) : []),
+    [cal.connected, cal.events, cal.selected, cal.filter, cal.hidden, now],
   );
+  const removedCount = useMemo(
+    () => (cal.connected && cal.hidden.length ? explainEmpty(cal.events, { calendars: cal.selected, filter: cal.filter, hidden: cal.hidden, now }).removed : 0),
+    [cal.connected, cal.events, cal.selected, cal.filter, cal.hidden, now],
+  );
+  const endSelect = () => {
+    setSelecting(false);
+    setPicked([]);
+  };
+  const removePicked = () => {
+    if (!picked.length) return;
+    hideBookings(picked);
+    setRemoved(picked);
+    endSelect();
+  };
   const { weather, reload } = useBookingWeather(bookings);
 
   const updated = cal.updatedAt ? `Updated ${formatDay(cal.updatedAt, localTz())}, ${formatTime(cal.updatedAt, localTz())}` : null;
@@ -111,12 +135,51 @@ export default function BookingsScreen() {
 
         {cal.connected ? (
           <View style={{ gap: 8, paddingTop: 4 }}>
-            <T muted w="semibold" style={{ fontSize: 12, paddingHorizontal: 2, paddingVertical: 4 }}>
-              Upcoming shoots
-            </T>
+            <View style={styles.listHead}>
+              <T muted w="semibold" style={{ fontSize: 12, flex: 1 }}>
+                {selecting ? (picked.length ? `${picked.length} selected` : 'Tap shoots to select them') : 'Upcoming shoots'}
+              </T>
+              {(bookings.length > 0 || selecting) && (
+                <Pressable
+                  onPress={() => (selecting ? endSelect() : (setSelecting(true), setOpen(null)))}
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  style={{ minHeight: 32, justifyContent: 'center' }}
+                >
+                  <T w="semibold" style={{ fontSize: 13, color: t.accent }}>
+                    {selecting ? 'Cancel' : 'Select'}
+                  </T>
+                </Pressable>
+              )}
+            </View>
+            {removed && !selecting && (
+              <View style={[styles.card, glass(t), styles.undoRow]}>
+                <T style={{ fontSize: 13, flex: 1 }}>
+                  {removed.length === 1 ? 'Shoot removed from this list.' : `${removed.length} shoots removed from this list.`} Your calendar isn’t changed.
+                </T>
+                <Pressable
+                  onPress={() => {
+                    unhideBookings(removed);
+                    setRemoved(null);
+                  }}
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  style={{ minHeight: 32, justifyContent: 'center' }}
+                >
+                  <T w="semibold" style={{ fontSize: 13, color: t.accent }}>
+                    Undo
+                  </T>
+                </Pressable>
+              </View>
+            )}
             {bookings.length === 0 && !cal.busy && (
               <View style={[styles.card, glass(t)]}>
                 <T style={{ fontSize: 14 }}>No upcoming shoots found in the next 60 days.</T>
+                {emptyLines(explainEmpty(cal.events, { calendars: cal.selected, filter: cal.filter, hidden: cal.hidden, now }), cal.filter, cal.readCount).map((line, i) => (
+                  <T key={i} muted style={{ fontSize: 13, lineHeight: 18 }}>
+                    {line}
+                  </T>
+                ))}
               </View>
             )}
             {bookings.length === 0 && cal.busy && <ActivityIndicator color={t.accent} style={{ marginTop: 16 }} />}
@@ -127,8 +190,30 @@ export default function BookingsScreen() {
                 w={weather[b.id] ?? { status: 'loading' }}
                 open={open === b.id}
                 onToggle={() => setOpen(open === b.id ? null : b.id)}
+                selecting={selecting}
+                picked={picked.includes(b.id)}
+                onPick={() => setPicked(picked.includes(b.id) ? picked.filter((x) => x !== b.id) : [...picked, b.id])}
               />
             ))}
+            {selecting && (
+              <Pressable
+                onPress={removePicked}
+                disabled={!picked.length}
+                accessibilityRole="button"
+                style={[styles.removeButton, { backgroundColor: t.accent }, !picked.length && { opacity: 0.45 }]}
+              >
+                <T w="semibold" style={{ fontSize: 14, color: t.onAccent }}>
+                  {picked.length ? `Remove ${picked.length} from list` : 'Remove from list'}
+                </T>
+              </Pressable>
+            )}
+            {removedCount > 0 && !selecting && (
+              <Pressable onPress={() => (unhideBookings(), setRemoved(null))} accessibilityRole="button" hitSlop={8} style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 2 }}>
+                <T w="semibold" style={{ fontSize: 13, color: t.accent }}>
+                  {removedCount === 1 ? 'Show 1 removed shoot' : `Show ${removedCount} removed shoots`}
+                </T>
+              </Pressable>
+            )}
             <T muted style={{ fontSize: 11, lineHeight: 15, paddingHorizontal: 2, paddingTop: 6 }}>
               {hint(cal.filter, cal.selected.length)}
             </T>
@@ -158,20 +243,75 @@ function hint(filter: string, calendars: number): string {
   return `Shoots are events in ${where} that have a location${titles}. Change this above. Tap a shoot to see the weather at its start time.`;
 }
 
+const short = (e: { title: string; start: number; date?: string }) =>
+  `"${e.title || 'Untitled'}" (${e.date ? formatDay(Date.parse(`${e.date}T12:00:00Z`), 'UTC') : formatDay(e.start, localTz())})`;
+
+/** What the app found in the calendar, so an empty list says what to change (Neil, 2026-12-10). */
+function emptyLines(r: EmptyReason, filter: string, readCount: number | null): string[] {
+  const word = filter.trim();
+  const lines: string[] = [];
+  if (r.upcoming === 0 && r.removed) return [`You removed ${r.removed === 1 ? 'the only upcoming shoot' : `all ${r.removed} upcoming shoots`} from this list.`];
+  const read = readCount !== null ? `The calendar link holds ${readCount} event${readCount === 1 ? '' : 's'} in all. ` : '';
+  if (r.upcoming === 0) {
+    lines.push(
+      readCount === 0
+        ? 'The calendar link is empty. Check you copied the secret address of the calendar your shoots are in. New events can take a few hours to reach the link.'
+        : `${read}None of them are in the next 60 days. Check this is the calendar your shoots are in. New events can take a few hours to reach the link.`,
+    );
+    return lines;
+  }
+  lines.push(
+    `${read}${r.upcoming} upcoming: ${r.withLocation} with a location${word ? `, ${r.withWord} starting with "${word}"` : ''}.`,
+  );
+  if (r.removed) lines.push(`${r.removed} removed from this list by you (see below).`);
+  if (r.wordNoLocation.length)
+    lines.push(`These have no location, so they can't get a forecast: ${r.wordNoLocation.map(short).join(', ')}. Add the address in your calendar.`);
+  if (word && r.otherTitles.length)
+    lines.push(`Upcoming titles that don't start with "${word}": ${r.otherTitles.map(short).join(', ')}.`);
+  return lines;
+}
+
 function when(b: Booking, w: BookingWeather): string {
   if (b.date) return `${formatDay(Date.parse(`${b.date}T12:00:00Z`), 'UTC')} · All day`;
   const tz = 'tz' in w ? w.tz : localTz();
   return `${formatDay(b.start, tz)} · ${formatTime(b.start, tz)}`;
 }
 
-function BookingRow({ b, w, open, onToggle }: { b: Booking; w: BookingWeather; open: boolean; onToggle: () => void }) {
+function BookingRow({
+  b,
+  w,
+  open,
+  onToggle,
+  selecting,
+  picked,
+  onPick,
+}: {
+  b: Booking;
+  w: BookingWeather;
+  open: boolean;
+  onToggle: () => void;
+  selecting: boolean;
+  picked: boolean;
+  onPick: () => void;
+}) {
   const t = useTheme();
   const band = w.status === 'ok' ? w.hour.band : null;
   const mode = w.status === 'ok' ? w.hour.mode : 'day';
   return (
     <View style={[styles.cardFlat, glass(t)]}>
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.rowHead}>
-        {w.status === 'loading' ? (
+      <Pressable
+        onPress={selecting ? onPick : onToggle}
+        accessibilityRole={selecting ? 'checkbox' : 'button'}
+        accessibilityState={selecting ? { checked: picked } : { expanded: open }}
+        style={styles.rowHead}
+      >
+        {selecting ? (
+          <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={[styles.pick, picked ? { backgroundColor: t.accent, borderColor: t.accent } : { borderColor: t.muted }]}>
+              {picked && <CheckIcon size={14} color={t.onAccent} />}
+            </View>
+          </View>
+        ) : w.status === 'loading' ? (
           <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
             <ActivityIndicator color={t.muted} />
           </View>
@@ -195,11 +335,13 @@ function BookingRow({ b, w, open, onToggle }: { b: Booking; w: BookingWeather; o
             </T>
           </View>
         </View>
-        <View style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}>
-          <ChevronIcon size={16} color={t.muted} />
-        </View>
+        {!selecting && (
+          <View style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}>
+            <ChevronIcon size={16} color={t.muted} />
+          </View>
+        )}
       </Pressable>
-      {open && <BookingDetail b={b} w={w} />}
+      {open && !selecting && <BookingDetail b={b} w={w} />}
     </View>
   );
 }
@@ -240,5 +382,9 @@ const styles = StyleSheet.create({
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, minHeight: 64 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   detail: { borderTopWidth: 1, paddingTop: 8, paddingBottom: 12, paddingHorizontal: 14, gap: 6 },
+  listHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, minHeight: 32 },
+  undoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pick: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  removeButton: { minHeight: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   empty: { paddingVertical: 40, paddingHorizontal: 20, alignItems: 'center', gap: 10 },
 });

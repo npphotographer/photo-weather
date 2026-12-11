@@ -25,6 +25,10 @@ export interface CalendarState {
   /** Optional word that shoot titles start with, e.g. "JOB:". */
   filter: string;
   events: CalendarEvent[];
+  /** Shoots the user removed from My shoots (booking ids); the calendar itself is never changed. */
+  hidden: string[];
+  /** How many events the calendar link held in all, past ones included (null = not known). */
+  readCount: number | null;
   updatedAt: number | null;
   busy: boolean;
   note: string | null;
@@ -43,6 +47,8 @@ let state: CalendarState = {
   selected: [],
   filter: '',
   events: [],
+  hidden: [],
+  readCount: null,
   updatedAt: null,
   busy: false,
   note: null,
@@ -54,8 +60,8 @@ function set(patch: Partial<CalendarState>, persist = true) {
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
   if (persist && !state.demo) {
-    const { connected, source, icalUrl, email, calendars, selected, filter, events, updatedAt } = state;
-    AsyncStorage.setItem(KEY, JSON.stringify({ connected, source, icalUrl, email, calendars, selected, filter, events, updatedAt })).catch(() => {});
+    const { connected, source, icalUrl, email, calendars, selected, filter, events, hidden, readCount, updatedAt } = state;
+    AsyncStorage.setItem(KEY, JSON.stringify({ connected, source, icalUrl, email, calendars, selected, filter, events, hidden, readCount, updatedAt })).catch(() => {});
   }
 }
 
@@ -67,7 +73,7 @@ async function load() {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw && !state.demo) {
       const saved = JSON.parse(raw) as Partial<CalendarState>;
-      set({ ...saved, source: saved.source ?? (saved.connected ? 'google' : null), loaded: true }, false);
+      set({ ...saved, hidden: saved.hidden ?? [], source: saved.source ?? (saved.connected ? 'google' : null), loaded: true }, false);
     }
     else set({ loaded: true }, false);
   } catch {
@@ -96,7 +102,8 @@ async function fetchAll(token: string) {
   let selected = state.selected.filter((id) => ids.has(id));
   if (!state.selected.length) selected = calendars.filter((c) => c.primary).map((c) => c.id);
   const lists = await Promise.all(selected.map((id) => listEvents(token, id)));
-  set({ calendars, selected, events: lists.flat(), updatedAt: Date.now(), note: null });
+  const events = lists.flat();
+  set({ calendars, selected, events, hidden: keptHidden(events), readCount: null, updatedAt: Date.now(), note: null });
 }
 
 /** Reads calendars and events again. `interactive` = the user tapped, so Google may show a window. */
@@ -142,12 +149,20 @@ function icalProblem(e: unknown, keep: boolean): string {
   return `Couldn't read your calendar link (${(e as Error).message}).${keep ? ' Showing your last copy.' : ' Check you copied the whole secret address.'}`;
 }
 
+/** Removed shoots that are no longer in the calendar can be forgotten. */
+function keptHidden(events: CalendarEvent[]): string[] {
+  const ids = new Set(events.map((e) => `${e.calendarId}/${e.id}`));
+  return state.hidden.filter((h) => ids.has(h));
+}
+
 async function readIcal(url: string) {
   const cal = await fetchIcal(url);
   set({
+    hidden: keptHidden(cal.events),
     calendars: [{ id: 'ical', name: cal.name ?? 'Calendar link', primary: true }],
     selected: ['ical'],
     events: cal.events,
+    readCount: cal.total,
     updatedAt: Date.now(),
     note: null,
   });
@@ -169,6 +184,7 @@ export async function connectIcal(raw: string): Promise<string | null> {
       calendars: [{ id: 'ical', name: cal.name ?? 'Calendar link', primary: true }],
       selected: ['ical'],
       events: cal.events,
+      readCount: cal.total,
       updatedAt: Date.now(),
       note: null,
     });
@@ -203,7 +219,7 @@ export async function disconnectCalendar(): Promise<void> {
     return;
   }
   if (state.source === 'google') await googleDisconnect().catch(() => {});
-  set({ connected: false, source: null, icalUrl: null, email: null, calendars: [], selected: [], events: [], updatedAt: null, note: null });
+  set({ connected: false, source: null, icalUrl: null, email: null, calendars: [], selected: [], events: [], hidden: [], readCount: null, updatedAt: null, note: null });
 }
 
 export async function setCalendarSelected(id: string, on: boolean): Promise<void> {
@@ -215,6 +231,16 @@ export async function setCalendarSelected(id: string, on: boolean): Promise<void
 
 export function setCalendarFilter(filter: string): void {
   set({ filter });
+}
+
+/** Takes shoots off My shoots (Neil, 2026-12-11). Only this list changes, never the calendar. */
+export function hideBookings(ids: string[]): void {
+  set({ hidden: [...new Set([...state.hidden, ...ids])] });
+}
+
+/** Puts removed shoots back (all of them, or the ones given, e.g. Undo). */
+export function unhideBookings(ids?: string[]): void {
+  set({ hidden: ids ? state.hidden.filter((x) => !ids.includes(x)) : [] });
 }
 
 /** Browser preview with sample shoots, so the screen can be seen before Google is set up. */

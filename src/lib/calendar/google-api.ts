@@ -49,7 +49,7 @@ export async function listEvents(token: string, calendarId: string, days = 60, n
       singleEvents: 'true',
       orderBy: 'startTime',
       maxResults: '250',
-      fields: 'nextPageToken,items(id,status,summary,location,start)',
+      fields: 'nextPageToken,items(id,status,summary,location,start,end)',
       ...(page ? { pageToken: page } : {}),
     });
     const j = await get<{ items?: GoogleEvent[]; nextPageToken?: string }>(

@@ -10,8 +10,6 @@ import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewStyle } 
  * the baseline sits 0.75 down the line box and the capitals start 0.044 below its top.
  */
 export const WORDMARK_FONT = 'JosefinSans_200ExtraLight';
-/** Headings set in the wordmark's family, e.g. "Enter shoot location". */
-export const WORDMARK_HEADING_FONT = 'JosefinSans_300Light';
 
 /** The small O, as a share of the other letters. */
 export const SMALL_O = 0.68;
@@ -22,6 +20,15 @@ const TRACK = 0.16;
 const MACRON = 0.028;
 
 const INK = '#fff7ef';
+
+/** Advance widths of K, S, E, N (Josefin Sans, share of the size). */
+const ADVANCE = { K: 0.648, S: 0.566, E: 0.635, N: 0.817 };
+/** Space before the K's stem and after the N's last stroke, as a share of the size. */
+export const WORDMARK_INSET = 0.116;
+/** Width of the finished mark (small O) at this size. */
+export function wordmarkWidth(size: number) {
+  return size * (ADVANCE.K + O_ADVANCE * SMALL_O + ADVANCE.S + ADVANCE.E + ADVANCE.N + 4 * TRACK);
+}
 
 type Anim = Animated.Value;
 

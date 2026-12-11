@@ -1,5 +1,5 @@
-import { Outfit_300Light, Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, useFonts } from '@expo-google-fonts/outfit';
-import { JosefinSans_200ExtraLight, JosefinSans_300Light } from '@expo-google-fonts/josefin-sans';
+import { Outfit_200ExtraLight, Outfit_300Light, Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, useFonts } from '@expo-google-fonts/outfit';
+import { JosefinSans_200ExtraLight } from '@expo-google-fonts/josefin-sans';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -13,12 +13,12 @@ import { WEB_HEADER_HEIGHT, WebHeader } from '@/ui/web-header';
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
+    Outfit_200ExtraLight,
     Outfit_300Light,
     Outfit_400Regular,
     Outfit_500Medium,
     Outfit_600SemiBold,
     JosefinSans_200ExtraLight,
-    JosefinSans_300Light,
   });
   if (!loaded && !error) return null;
   return (

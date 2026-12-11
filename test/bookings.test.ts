@@ -38,9 +38,30 @@ test('bookings: ticked calendars, events with a location, filter word stripped',
   );
 });
 
-test("bookings: today's shoot stays listed after it starts", () => {
-  const list = toBookings([ev('a', 'Morning shoot', 'Bath', Date.UTC(2026, 11, 9, 8))], { calendars: ['work'], filter: '', now: NOW });
-  assert.equal(list.length, 1);
+test('bookings: a shoot leaves the list once it is over', () => {
+  const at = (h: number) => Date.UTC(2026, 11, 9, h); // NOW is 15:00
+  const timed = (id: string, start: number, end?: number) => ({ ...ev(id, id, 'Bath', start), ...(end ? { end } : {}) });
+  const list = toBookings(
+    [
+      timed('running', at(13), at(17)), // still going
+      timed('done', at(9), at(12)), // ended
+      timed('no-end-recent', at(14) + 30 * 60_000), // no end: counts as one hour
+      timed('no-end-old', at(13)),
+      { ...ev('today-all-day', 'today-all-day', 'Bath', Date.UTC(2026, 11, 9), 'work', '2026-12-09'), endDate: '2026-12-10' },
+      { ...ev('yesterday', 'yesterday', 'Bath', Date.UTC(2026, 11, 8), 'work', '2026-12-08'), endDate: '2026-12-09' },
+      { ...ev('two-days', 'two-days', 'Bath', Date.UTC(2026, 11, 8), 'work', '2026-12-08'), endDate: '2026-12-10' },
+    ],
+    { calendars: ['work'], filter: '', now: NOW },
+  );
+  assert.deepEqual(list.map((b) => b.client).sort(), ['no-end-recent', 'running', 'today-all-day', 'two-days']);
+});
+
+test('bookings: shoots removed by the user stay off the list', () => {
+  const at = Date.UTC(2026, 11, 11, 9);
+  const events = [ev('a', 'JOB: Smith', 'Bath', at), ev('b', 'JOB: Jones', 'Bath', at + 1)];
+  const list = toBookings(events, { calendars: ['work'], filter: 'JOB', hidden: ['work/a'], now: NOW });
+  assert.deepEqual(list.map((b) => b.client), ['Jones']);
+  assert.equal(explainEmpty(events, { calendars: ['work'], filter: 'JOB', hidden: ['work/a', 'work/b'], now: NOW }).removed, 2);
 });
 
 test('Google events: timed, all-day and cancelled', () => {
@@ -203,6 +224,7 @@ test('Google iCal file: shoots come through with the word "JOB"', () => {
     'END:VTIMEZONE',
     'BEGIN:VEVENT',
     'DTSTART:20261215T090000Z',
+    'DTEND:20261215T120000Z',
     'UID:a@google.com',
     'LOCATION:12 High St\\, Wells BA5 2PA\\, U',
     ' K',
@@ -226,6 +248,7 @@ test('Google iCal file: shoots come through with the word "JOB"', () => {
   ].join('\r\n');
   const cal = parseIcs(ics, 'ical', { from: NOW - 86400_000, to: NOW + 60 * 86400_000 });
   assert.equal(cal.total, 3);
+  assert.equal(cal.events[0].end, Date.UTC(2026, 11, 15, 12));
   const list = toBookings(cal.events, { calendars: ['ical'], filter: 'JOB', now: NOW });
   assert.deepEqual(
     list.map((b) => [b.client, b.location]),

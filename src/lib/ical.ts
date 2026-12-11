@@ -78,7 +78,7 @@ function parseLine(line: string): Prop | null {
   return { name: name.toUpperCase(), params, value: line.slice(i + 1) };
 }
 
-/** DTSTART → { start, date? }, in UTC, the named zone, or (floating) the calendar's own zone. */
+/** DTSTART (or DTEND) → { start, date? }, in UTC, the named zone, or (floating) the calendar's own zone. */
 function parseStart(p: Prop, calZone: string): { start: number; date?: string } | null {
   const v = p.value.trim();
   const d = v.match(/^(\d{4})(\d{2})(\d{2})$/);
@@ -127,6 +127,8 @@ export function parseIcs(text: string, calendarId: string, opts: { from: number;
         const get = (n: string) => cur!.find((p) => p.name === n);
         const start = get('DTSTART');
         const when = start ? parseStart(start, calZone) : null;
+        const endProp = get('DTEND');
+        const until = endProp ? parseStart(endProp, calZone) : null;
         const status = get('STATUS')?.value.toUpperCase();
         if (when && status !== 'CANCELLED' && when.start >= opts.from && when.start <= opts.to) {
           const uid = get('UID')?.value ?? `${when.start}`;
@@ -137,6 +139,8 @@ export function parseIcs(text: string, calendarId: string, opts: { from: number;
             title: unescapeText(get('SUMMARY')?.value ?? ''),
             location: unescapeText(get('LOCATION')?.value ?? ''),
             ...when,
+            ...(until && when.date && until.date ? { endDate: until.date } : {}),
+            ...(until && !when.date && !until.date ? { end: until.start } : {}),
           });
         }
       }

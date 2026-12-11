@@ -110,13 +110,17 @@ export function StarsIcon({ size = 24, color, label }: P) {
   );
 }
 
+/** Drone: a quadcopter seen from above, four rotor rings round a slim body (Neil picked a new icon, 2026-12-11). */
 export function DroneIcon({ size = 24, color, label }: P) {
   return (
-    <Svg {...base(size, label)} stroke={color} strokeWidth={2}>
-      <Path d="M2 6h7M15 6h7M5.5 6v3M18.5 6v3M5.5 9h13" />
-      <Rect x="8" y="9" width="8" height="5" rx="1.5" />
-      <Circle cx="12" cy="16.5" r="1.8" />
-      <Path d="M8 14l-2 4M16 14l2 4" />
+    <Svg {...base(size, label)} stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Rect x="9.5" y="8.5" width="5" height="7" rx="1.8" />
+      <Path d="M9.5 10 6.6 7.1M14.5 10l2.9-2.9M9.5 14l-2.9 2.9M14.5 14l2.9 2.9" />
+      <Circle cx="4.8" cy="5.3" r="2.6" />
+      <Circle cx="19.2" cy="5.3" r="2.6" />
+      <Circle cx="4.8" cy="18.7" r="2.6" />
+      <Circle cx="19.2" cy="18.7" r="2.6" />
+      <Circle cx="12" cy="10.6" r="0.5" fill={color} />
     </Svg>
   );
 }

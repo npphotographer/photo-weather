@@ -14,8 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buildDays, type ForecastDay } from '@/lib/days';
 import { brightnessSunLine, cloudLine, hourSummary, rainLine, temperatureLine, visibilityLine, windLine } from '@/lib/describe';
 import { activeProvider } from '@/lib/providers';
-import { moonAt, moonLine } from '@/lib/moon';
-import { DRONE_DISCLAIMER, dayWindBand, droneVerdict, moonBand, temperatureBand, word, type Band, type BestSpell, type HourScore, type MainFactor, type Mode } from '@/lib/score';
+import { moonAt, moonLine, type MoonInfo } from '@/lib/moon';
+import { DRONE_DISCLAIMER, dayWindBand, droneVerdict, temperatureBand, word, type Band, type BestSpell, type HourScore, type MainFactor, type Mode } from '@/lib/score';
 import type { DayLight } from '@/lib/sun';
 import { dayLabel, formatTime } from '@/lib/time';
 import {
@@ -26,6 +26,7 @@ import {
   DroneIcon,
   EyeIcon,
   MoonIcon,
+  MoonPhaseIcon,
   PinIcon,
   RainIcon,
   SunIcon,
@@ -651,6 +652,24 @@ function Tile({
   );
 }
 
+/**
+ * The moon has no traffic light (Neil, 2026-12-14): a plain black tile with a big picture of
+ * tonight's moon, its lit part shaded in.
+ */
+function MoonTile({ moon, tz }: { moon: MoonInfo; tz: string }) {
+  return (
+    <View style={[styles.tile, { backgroundColor: '#050507', borderColor: 'transparent', flexBasis: WEB ? '30%' : '45%' }]}>
+      <View style={styles.row}>
+        <MoonPhaseIcon size={44} lit={moon.lit} waxing={moon.waxing} label={`${Math.round(moon.lit * 100)}% lit`} />
+        <T w="semibold" style={{ fontSize: 16, color: '#f3f4fb', ...NO_HALO }}>
+          Moon
+        </T>
+      </View>
+      <T style={{ fontSize: 13, lineHeight: 17, color: '#f3f4fb', ...NO_HALO }}>{moonLine(moon, tz)}</T>
+    </View>
+  );
+}
+
 function Pill({ text, bg, fg }: { text: string; bg: string; fg: string }) {
   return (
     <View style={{ backgroundColor: bg, borderRadius: 5, paddingHorizontal: 12, paddingVertical: 3 }}>
@@ -701,7 +720,7 @@ export function HourDetail({ h, day, tz, title }: { h: HourScore; day: ForecastD
       <View style={styles.tiles}>
         <Tile icon={(c) => <CloudIcon size={22} color={c ?? t.text} />} title="Cloud" text={cloudLine(p)} band={f.cloud} />
         {night ? (
-          <Tile icon={(c) => <MoonIcon size={22} color={c ?? t.text} />} title="Moon" text={moonLine(moon!, tz)} band={moonBand(moon!)} />
+          <MoonTile moon={moon!} tz={tz} />
         ) : (
           <Tile icon={(c) => <SunIcon size={22} color={c} />} title="Sun" text={brightnessSunLine(h)} band={f.sun} />
         )}

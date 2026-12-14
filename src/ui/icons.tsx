@@ -321,3 +321,27 @@ export function CloseIcon({ size = 24, color, label }: P) {
     </Svg>
   );
 }
+
+/**
+ * The moon as it looks tonight: the lit part shaded in, the rest a faint dark disc (Neil,
+ * 2026-12-14). Lit on the right while waxing, as seen from the northern hemisphere.
+ */
+export function MoonPhaseIcon({ size = 56, lit, waxing, label }: { size?: number; lit: number; waxing: boolean; label?: string }) {
+  const r = 10;
+  const cx = 12;
+  const top = `${cx} ${12 - r}`;
+  const bottom = `${cx} ${12 + r}`;
+  const rx = Math.abs(1 - 2 * Math.min(1, Math.max(0, lit))) * r;
+  const gibbous = lit > 0.5;
+  // Lit limb: top to bottom round the lit side; terminator: back up, bulging towards the lit side
+  // for a crescent and away from it for a gibbous moon.
+  const limb = waxing ? 1 : 0;
+  const term = waxing ? (gibbous ? 1 : 0) : gibbous ? 0 : 1;
+  const d = `M${top} A${r} ${r} 0 0 ${limb} ${bottom} A${rx} ${r} 0 0 ${term} ${top}Z`;
+  return (
+    <Svg {...base(size, label)}>
+      <Circle cx={cx} cy="12" r={r} fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.35)" strokeWidth={0.6} />
+      {lit > 0.01 && <Path d={d} fill="#f4efe2" />}
+    </Svg>
+  );
+}

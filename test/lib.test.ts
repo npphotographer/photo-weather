@@ -6,7 +6,7 @@ import { buildOpenMeteoUrl, parseOpenMeteo } from '../src/lib/providers/open-met
 import { buildDays } from '../src/lib/days';
 import { cloudLine, hourSummary, rainLine, temperatureLine, visibilityLine, windLine, brightnessSunLine } from '../src/lib/describe';
 import { clearSkyHour } from '../src/lib/light';
-import { bestSpell, droneVerdict, scoreHour, spanBand, word, type HourScore } from '../src/lib/score';
+import { bestSpell, dayWindBand, droneVerdict, moonBand, temperatureBand, scoreHour, spanBand, word, type HourScore } from '../src/lib/score';
 import { moonAt, moonLine, phaseName } from '../src/lib/moon';
 import { dayLight, sunPosition } from '../src/lib/sun';
 import { dayKey, formatClock, formatTime } from '../src/lib/time';
@@ -273,4 +273,21 @@ test('15 days build with a day light, a night light and a 24-hour bar', () => {
   const midnight = days[3].hours[0];
   assert.equal(midnight.main, 'night');
   assert.equal(brightnessSunLine(midnight), 'Dark: night');
+});
+
+test('guidance lights for day wind, temperature and the moon leave the hour light alone', () => {
+  const noon = Date.UTC(2026, 11, 9, 12);
+  assert.equal(dayWindBand(hour(noon, { windSpeed: 10, windGust: 20 })), 'green');
+  assert.equal(dayWindBand(hour(noon, { windSpeed: 16, windGust: 22 })), 'amber');
+  assert.equal(dayWindBand(hour(noon, { windSpeed: 12, windGust: 42 })), 'red');
+  assert.equal(temperatureBand(hour(noon, { temperature: 12, apparentTemperature: 10 })), 'green');
+  assert.equal(temperatureBand(hour(noon, { temperature: 4, apparentTemperature: 1 })), 'amber');
+  assert.equal(temperatureBand(hour(noon, { temperature: 26, apparentTemperature: 26 })), 'amber');
+  assert.equal(temperatureBand(hour(noon, { temperature: -2, apparentTemperature: -6 })), 'red');
+  assert.equal(moonBand({ lit: 0.95, altitude: -0.2 }), 'green');
+  assert.equal(moonBand({ lit: 0.1, altitude: 0.5 }), 'green');
+  assert.equal(moonBand({ lit: 0.5, altitude: 0.5 }), 'amber');
+  assert.equal(moonBand({ lit: 0.9, altitude: 0.5 }), 'red');
+  const windyNoon = score(hour(noon, { windSpeed: 30, windGust: 45 }));
+  assert.equal(windyNoon.factors.wind, undefined);
 });

@@ -15,7 +15,7 @@ import { buildDays, type ForecastDay } from '@/lib/days';
 import { brightnessSunLine, cloudLine, hourSummary, rainLine, temperatureLine, visibilityLine, windLine } from '@/lib/describe';
 import { activeProvider } from '@/lib/providers';
 import { moonAt, moonLine } from '@/lib/moon';
-import { DRONE_DISCLAIMER, droneVerdict, word, type Band, type BestSpell, type HourScore, type MainFactor, type Mode } from '@/lib/score';
+import { DRONE_DISCLAIMER, dayWindBand, droneVerdict, moonBand, temperatureBand, word, type Band, type BestSpell, type HourScore, type MainFactor, type Mode } from '@/lib/score';
 import type { DayLight } from '@/lib/sun';
 import { dayLabel, formatTime } from '@/lib/time';
 import {
@@ -701,14 +701,14 @@ export function HourDetail({ h, day, tz, title }: { h: HourScore; day: ForecastD
       <View style={styles.tiles}>
         <Tile icon={(c) => <CloudIcon size={22} color={c ?? t.text} />} title="Cloud" text={cloudLine(p)} band={f.cloud} />
         {night ? (
-          <Tile icon={(c) => <MoonIcon size={22} color={c ?? t.text} />} title="Moon" text={moonLine(moon!, tz)} />
+          <Tile icon={(c) => <MoonIcon size={22} color={c ?? t.text} />} title="Moon" text={moonLine(moon!, tz)} band={moonBand(moon!)} />
         ) : (
           <Tile icon={(c) => <SunIcon size={22} color={c} />} title="Sun" text={brightnessSunLine(h)} band={f.sun} />
         )}
         <Tile icon={(c) => <DropIcon size={22} color={c} />} title="Rain" text={rainLine(rest, tz, day.end)} band={f.rain} />
-        <Tile icon={(c) => <WindIcon size={22} color={c ?? t.text} />} title="Wind" text={windLine(p, units)} band={f.wind} />
-        <Tile icon={(c) => <EyeIcon size={22} color={c ?? t.text} />} title={night ? 'Mist and fog' : 'Visibility'} text={visibilityLine(p)} band={f.mist} />
-        <Tile icon={(c) => <ThermometerIcon size={22} color={c ?? t.text} />} title="Temperature" text={temperatureLine(p, units)} />
+        <Tile icon={(c) => <WindIcon size={22} color={c ?? t.text} />} title="Wind" text={windLine(p, units)} band={f.wind ?? dayWindBand(p)} />
+        <Tile icon={(c) => <EyeIcon size={22} color={c ?? t.text} />} title={night ? 'Mist and fog' : 'Visibility'} text={visibilityLine(p)} band={f.mist ?? undefined} />
+        <Tile icon={(c) => <ThermometerIcon size={22} color={c ?? t.text} />} title="Temperature" text={temperatureLine(p, units)} band={temperatureBand(p)} />
       </View>
       <View style={styles.tiles}>
         <SummaryTile

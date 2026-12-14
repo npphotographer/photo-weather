@@ -159,7 +159,7 @@ window.kosenTheme(grabs);
 {
 // Wordmark opening (Neil, 2026-12-14): letters fade in with the line already over the O; the
 // line lifts slightly, drops down through the O and bounces back up through it, throwing out the
-// sun's rays as it passes. Quick. Then the mark appears in the nav.
+// sun's rays as it passes (white, no fill). Quick. Then the mark appears in the nav.
 const root = document.documentElement;
 const hero = document.getElementById('heromark');
 if (root.classList.contains('anim') && hero) {
@@ -181,7 +181,6 @@ if (root.classList.contains('anim') && hero) {
   ];
   const burst = 1.15;                    // rays burst as the line passes the centre on the way up
   let t0 = null;
-  ring.style.fillOpacity = 0; ring.style.stroke = 'var(--ink)';
   const frame = (now) => {
     if (t0 === null) t0 = now;
     const t = (now - t0) / 1000;
@@ -199,9 +198,6 @@ if (root.classList.contains('anim') && hero) {
       r.setAttribute('x2', x1 + (x2 - x1) * e); r.setAttribute('y2', y1 + (y2 - y1) * e);
       r.style.opacity = p > 0 ? 1 : 0;
     });
-    const f = clamp((t - burst) / 0.35);
-    ring.style.fillOpacity = f;
-    ring.style.stroke = f > 0.5 ? '' : 'var(--ink)';
     if (t > 1.7) document.getElementById('navmark').style.opacity = 1;
     if (t < 2.6) requestAnimationFrame(frame);
     else {

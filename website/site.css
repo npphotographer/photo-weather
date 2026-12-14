@@ -72,13 +72,15 @@ section{padding:96px 0}
 .intro{max-width:640px;margin-top:16px;color:var(--mut);font-size:18px}
 
 /* gallery */
-.gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:44px}
+.gal{display:flex;flex-wrap:wrap;justify-content:center;gap:44px 28px;margin-top:44px}
+.gal figure{flex:0 0 calc((100% - 56px)/3)}
 .gal figure{margin:0}
 .gal .phone{width:100%;max-width:300px}
+.gal img.grab[data-k=sun],.gal img.grab[data-k=cloud]{object-position:center top}
 .gal figcaption{margin:18px auto 0;max-width:300px}
 .gal figcaption b{display:block;font-weight:500;font-size:18px}
 .gal figcaption span{color:var(--mut);font-size:15px}
-@media(max-width:820px){.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;padding-bottom:8px}.gal figure{flex:0 0 78%;scroll-snap-align:start}}
+@media(max-width:820px){.gal{display:flex;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;padding-bottom:8px}.gal figure{flex:0 0 78%;scroll-snap-align:start}}
 /* scoring */
 .lights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:44px}
 .light{padding:24px;border-top:3px solid}

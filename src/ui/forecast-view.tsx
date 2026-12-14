@@ -609,24 +609,63 @@ function HourRow({
   );
 }
 
-/** One tile of an open hour: icon, name, a plain line, and the factor's light where it counts. */
-function Tile({ icon, title, text, band, wide }: { icon: React.ReactNode; title: string; text: string; band?: Band; wide?: boolean }) {
+/** How a factor tile shows its traffic light. Mock-up switch (EXPO_PUBLIC_TILE_STYLE) while Neil picks one. */
+const TILE_STYLE = (process.env.EXPO_PUBLIC_TILE_STYLE ?? 'dot') as 'dot' | 'solid' | 'tint' | 'edge';
+
+/** Solid traffic-light tiles don't need the glow halo behind their text. */
+const NO_HALO = { textShadowColor: 'transparent' };
+
+/** Band colour at a given opacity, for washes and edges. */
+function alpha(hex: string, a: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+/**
+ * One tile of an open hour: icon, name, a plain line, and the factor's traffic light where it counts.
+ * `icon` takes an optional colour so a tile filled with its light can draw the icon in the light's
+ * text colour.
+ */
+function Tile({
+  icon,
+  title,
+  text,
+  band,
+  wide,
+}: {
+  icon: (color?: string) => React.ReactNode;
+  title: string;
+  text: string;
+  band?: Band;
+  wide?: boolean;
+}) {
   const t = useTheme();
+  const bc = band ? bandColours(band) : null;
+  const flexBasis = wide ? '100%' : WEB ? '30%' : '45%';
+  let box: object = { backgroundColor: t.tile, borderColor: t.border };
+  let fg: string | undefined;
+  if (bc && TILE_STYLE === 'solid') {
+    box = { backgroundColor: bc.bg, borderColor: 'transparent' };
+    fg = bc.fg;
+  } else if (bc && TILE_STYLE === 'tint') {
+    box = { backgroundColor: alpha(bc.bg, 0.42), borderColor: bc.bg, borderWidth: 1.5 };
+  } else if (bc && TILE_STYLE === 'edge') {
+    box = { backgroundColor: alpha(bc.bg, 0.14), borderColor: t.border, borderLeftWidth: 6, borderLeftColor: bc.bg };
+  }
   return (
-    <View style={[styles.tile, { backgroundColor: t.tile, borderColor: t.border, flexBasis: wide ? '100%' : WEB ? '30%' : '45%' }]}>
+    <View
+      accessibilityLabel={band ? `${title}: ${word(band)}` : undefined}
+      style={[styles.tile, box, { flexBasis }]}>
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        {icon}
-        {band && (
-          <View
-            accessibilityLabel={`${title}: ${word(band)}`}
-            style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: bandColours(band).bg }}
-          />
+        {icon(fg)}
+        {bc && TILE_STYLE === 'dot' && (
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: bc.bg }} />
         )}
       </View>
-      <T muted style={{ fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase' }}>
+      <T muted={!fg} style={{ fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase', ...(fg ? { color: fg, opacity: 0.85, ...NO_HALO } : null) }}>
         {title}
       </T>
-      <T style={{ fontSize: 13, lineHeight: 17 }}>{text}</T>
+      <T style={{ fontSize: 13, lineHeight: 17, ...(fg ? { color: fg, ...NO_HALO } : null) }}>{text}</T>
     </View>
   );
 }
@@ -679,16 +718,16 @@ export function HourDetail({ h, day, tz, title }: { h: HourScore; day: ForecastD
         </T>
       )}
       <View style={styles.tiles}>
-        <Tile icon={<CloudIcon size={22} color={t.text} />} title="Cloud" text={cloudLine(p)} band={f.cloud} />
+        <Tile icon={(c) => <CloudIcon size={22} color={c ?? t.text} />} title="Cloud" text={cloudLine(p)} band={f.cloud} />
         {night ? (
-          <Tile icon={<MoonIcon size={22} color={t.text} />} title="Moon" text={moonLine(moon!, tz)} />
+          <Tile icon={(c) => <MoonIcon size={22} color={c ?? t.text} />} title="Moon" text={moonLine(moon!, tz)} />
         ) : (
-          <Tile icon={<SunIcon size={22} />} title="Sun" text={brightnessSunLine(h)} band={f.sun} />
+          <Tile icon={(c) => <SunIcon size={22} color={c} />} title="Sun" text={brightnessSunLine(h)} band={f.sun} />
         )}
-        <Tile icon={<DropIcon size={22} />} title="Rain" text={rainLine(rest, tz, day.end)} band={f.rain} />
-        <Tile icon={<WindIcon size={22} color={t.text} />} title="Wind" text={windLine(p, units)} band={f.wind} />
-        <Tile icon={<EyeIcon size={22} color={t.text} />} title={night ? 'Mist and fog' : 'Visibility'} text={visibilityLine(p)} band={f.mist} />
-        <Tile icon={<ThermometerIcon size={22} color={t.text} />} title="Temperature" text={temperatureLine(p, units)} />
+        <Tile icon={(c) => <DropIcon size={22} color={c} />} title="Rain" text={rainLine(rest, tz, day.end)} band={f.rain} />
+        <Tile icon={(c) => <WindIcon size={22} color={c ?? t.text} />} title="Wind" text={windLine(p, units)} band={f.wind} />
+        <Tile icon={(c) => <EyeIcon size={22} color={c ?? t.text} />} title={night ? 'Mist and fog' : 'Visibility'} text={visibilityLine(p)} band={f.mist} />
+        <Tile icon={(c) => <ThermometerIcon size={22} color={c ?? t.text} />} title="Temperature" text={temperatureLine(p, units)} />
       </View>
       <View style={styles.tiles}>
         <SummaryTile

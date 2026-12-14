@@ -6,6 +6,7 @@ import { View } from 'react-native';
 
 import { PageBgOffset } from '@/ui/page';
 import { WEB_LAYOUT } from '@/ui/platform';
+import { IdleRestart } from '@/ui/idle-restart';
 import { FONT } from '@/ui/text';
 import { ThemeRoot, useTheme } from '@/ui/theme';
 import { UnitsRoot } from '@/ui/units';
@@ -44,6 +45,7 @@ function Navigation() {
       }}
     >
       <StatusBar style={t.dark ? 'light' : 'dark'} />
+      <IdleRestart />
       <View style={{ flex: 1 }}>
         {header && <WebHeader />}
         <PageBgOffset value={header ? WEB_HEADER_HEIGHT : 0}>

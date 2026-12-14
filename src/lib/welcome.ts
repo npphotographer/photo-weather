@@ -9,3 +9,8 @@ export const welcomeSeen = () => seen;
 export const markWelcomeSeen = () => {
   seen = true;
 };
+
+/** Back to the start, as if the app had just been opened (after an hour away). */
+export const resetWelcome = () => {
+  seen = false;
+};

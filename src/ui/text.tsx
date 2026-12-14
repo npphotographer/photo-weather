@@ -21,7 +21,8 @@ export const FONT = {
  */
 const PUNCH = { textShadowColor: 'rgba(16,6,0,0.38)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } };
 
-export function T({ w = 'regular', muted, style, ...rest }: TextProps & { w?: keyof typeof FONT; muted?: boolean }) {
+/** `halo={false}` drops the halo, for dark text or text on a solid colour. */
+export function T({ w = 'regular', muted, halo = true, style, ...rest }: TextProps & { w?: keyof typeof FONT; muted?: boolean; halo?: boolean }) {
   const t = useTheme();
-  return <RNText {...rest} style={[{ fontFamily: FONT[w], color: muted ? t.muted : t.text }, PUNCH, style]} />;
+  return <RNText {...rest} style={[{ fontFamily: FONT[w], color: muted ? t.muted : t.text }, halo && PUNCH, style]} />;
 }

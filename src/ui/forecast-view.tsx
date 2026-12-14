@@ -610,9 +610,6 @@ function HourRow({
   );
 }
 
-/** Solid traffic-light tiles don't need the glow halo behind their text. */
-const NO_HALO = { textShadowColor: 'transparent' };
-
 /**
  * One tile of an open hour: icon with the factor's name as its heading (Neil, 2026-12-14), then a
  * plain line; filled with the factor's traffic light where it counts. `icon` takes an optional colour so it can be drawn in the light's text colour.
@@ -643,11 +640,11 @@ function Tile({
       style={[styles.tile, box, { flexBasis }]}>
       <View style={styles.row}>
         {icon(fg)}
-        <T w="semibold" style={{ fontSize: 16, flexShrink: 1, ...(fg ? { color: fg, ...NO_HALO } : null) }}>
+        <T w="semibold" halo={!fg} style={{ fontSize: 16, flexShrink: 1, ...(fg ? { color: fg } : null) }}>
           {title}
         </T>
       </View>
-      <T style={{ fontSize: 13, lineHeight: 17, ...(fg ? { color: fg, ...NO_HALO } : null) }}>{text}</T>
+      <T halo={!fg} style={{ fontSize: 13, lineHeight: 17, ...(fg ? { color: fg } : null) }}>{text}</T>
     </View>
   );
 }
@@ -661,11 +658,11 @@ function MoonTile({ moon, tz }: { moon: MoonInfo; tz: string }) {
     <View style={[styles.tile, { backgroundColor: '#050507', borderColor: 'transparent', flexBasis: WEB ? '30%' : '45%' }]}>
       <View style={styles.row}>
         <MoonPhaseIcon size={44} lit={moon.lit} waxing={moon.waxing} label={`${Math.round(moon.lit * 100)}% lit`} />
-        <T w="semibold" style={{ fontSize: 16, color: '#f3f4fb', ...NO_HALO }}>
+        <T w="semibold" halo={false} style={{ fontSize: 16, color: '#f3f4fb' }}>
           Moon
         </T>
       </View>
-      <T style={{ fontSize: 13, lineHeight: 17, color: '#f3f4fb', ...NO_HALO }}>{moonLine(moon, tz)}</T>
+      <T halo={false} style={{ fontSize: 13, lineHeight: 17, color: '#f3f4fb' }}>{moonLine(moon, tz)}</T>
     </View>
   );
 }
@@ -718,12 +715,10 @@ export function HourDetail({ h, day, tz, title }: { h: HourScore; day: ForecastD
         </T>
       )}
       <View style={styles.tiles}>
+        {/* At night the Moon comes first (Neil, 2026-12-14). */}
+        {night && <MoonTile moon={moon!} tz={tz} />}
         <Tile icon={(c) => <CloudIcon size={22} color={c ?? t.text} />} title="Cloud" text={cloudLine(p)} band={f.cloud} />
-        {night ? (
-          <MoonTile moon={moon!} tz={tz} />
-        ) : (
-          <Tile icon={(c) => <SunIcon size={22} color={c} />} title="Sun" text={brightnessSunLine(h)} band={f.sun} />
-        )}
+        {!night && <Tile icon={(c) => <SunIcon size={22} color={c} />} title="Sun" text={brightnessSunLine(h)} band={f.sun} />}
         <Tile icon={(c) => <DropIcon size={22} color={c} />} title="Rain" text={rainLine(rest, tz, day.end)} band={f.rain} />
         <Tile icon={(c) => <WindIcon size={22} color={c ?? t.text} />} title="Wind" text={windLine(p, units)} band={f.wind ?? dayWindBand(p)} />
         <Tile icon={(c) => <EyeIcon size={22} color={c ?? t.text} />} title={night ? 'Mist and fog' : 'Visibility'} text={visibilityLine(p)} band={f.mist ?? undefined} />

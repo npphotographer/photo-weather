@@ -609,22 +609,12 @@ function HourRow({
   );
 }
 
-/** How a factor tile shows its traffic light. Mock-up switch (EXPO_PUBLIC_TILE_STYLE) while Neil picks one. */
-const TILE_STYLE = (process.env.EXPO_PUBLIC_TILE_STYLE ?? 'dot') as 'dot' | 'solid' | 'tint' | 'edge';
-
 /** Solid traffic-light tiles don't need the glow halo behind their text. */
 const NO_HALO = { textShadowColor: 'transparent' };
 
-/** Band colour at a given opacity, for washes and edges. */
-function alpha(hex: string, a: number) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
-}
-
 /**
- * One tile of an open hour: icon, name, a plain line, and the factor's traffic light where it counts.
- * `icon` takes an optional colour so a tile filled with its light can draw the icon in the light's
- * text colour.
+ * One tile of an open hour: icon, name and a plain line, filled with the factor's traffic light
+ * where it counts. `icon` takes an optional colour so it can be drawn in the light's text colour.
  */
 function Tile({
   icon,
@@ -642,26 +632,15 @@ function Tile({
   const t = useTheme();
   const bc = band ? bandColours(band) : null;
   const flexBasis = wide ? '100%' : WEB ? '30%' : '45%';
-  let box: object = { backgroundColor: t.tile, borderColor: t.border };
-  let fg: string | undefined;
-  if (bc && TILE_STYLE === 'solid') {
-    box = { backgroundColor: bc.bg, borderColor: 'transparent' };
-    fg = bc.fg;
-  } else if (bc && TILE_STYLE === 'tint') {
-    box = { backgroundColor: alpha(bc.bg, 0.42), borderColor: bc.bg, borderWidth: 1.5 };
-  } else if (bc && TILE_STYLE === 'edge') {
-    box = { backgroundColor: alpha(bc.bg, 0.14), borderColor: t.border, borderLeftWidth: 6, borderLeftColor: bc.bg };
-  }
+  // A tile with a traffic light is filled with it, so it reads at a glance (Neil, 2026-12-14,
+  // replacing the small dot that got lost on the glow).
+  const box = bc ? { backgroundColor: bc.bg, borderColor: 'transparent' } : { backgroundColor: t.tile, borderColor: t.border };
+  const fg = bc?.fg;
   return (
     <View
       accessibilityLabel={band ? `${title}: ${word(band)}` : undefined}
       style={[styles.tile, box, { flexBasis }]}>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        {icon(fg)}
-        {bc && TILE_STYLE === 'dot' && (
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: bc.bg }} />
-        )}
-      </View>
+      <View style={styles.row}>{icon(fg)}</View>
       <T muted={!fg} style={{ fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase', ...(fg ? { color: fg, opacity: 0.85, ...NO_HALO } : null) }}>
         {title}
       </T>

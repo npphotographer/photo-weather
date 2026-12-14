@@ -42,11 +42,11 @@ body.night .get{color:#10162a !important}
 /* wordmark */
 .wm{font-family:"Josefin Sans",sans-serif;font-weight:200;line-height:1;display:inline-flex;user-select:none;color:inherit;text-decoration:none;margin:0}
 .wm .ls{display:inline-flex;align-items:baseline;gap:.16em}
-/* The O is a sun (Neil, 2026-12-14): ring + rays, sitting on the baseline like the other capitals. */
-.wm .sun{width:.5em;height:.5em;overflow:visible;flex:none;margin:0 .09em}
-.wm .ring{fill:var(--sun);stroke:var(--sun);stroke-width:6}
-.wm .ray{stroke:var(--sun);stroke-width:6;stroke-linecap:round}
-.wm .mac{stroke:currentColor;stroke-width:5.6;stroke-linecap:round;opacity:0}
+/* The O is a sun (Neil, 2026-12-14): full-size O with rays, on the baseline like the other capitals. */
+.wm .sun{width:.72em;height:.72em;overflow:visible;flex:none;margin:0 .1em;transform:translateY(.01em)}
+.wm .ring{fill:var(--sun);stroke:var(--sun);stroke-width:5}
+.wm .ray{stroke:var(--sun);stroke-width:5;stroke-linecap:round}
+.wm .mac{stroke:currentColor;stroke-width:4;stroke-linecap:round;opacity:0}
 header .wm{font-size:22px}
 
 /* hero */

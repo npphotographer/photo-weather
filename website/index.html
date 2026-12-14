@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kosen: a weather app for photographers</title>
+<meta name="description" content="Kosen is a weather app built for photographers, by a photographer. Traffic-light scoring for day and night photography, booked-shoot forecasts, sun tracker, cloud map and drone guidance.">
+<meta property="og:title" content="Kosen: a weather app for photographers">
+<meta property="og:description" content="A weather app. Built for photographers, by a photographer.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1d1622">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preload" href="/fonts/Outfit_300Light.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script src="/theme.js"></script>
+</head>
+<body>
+
+<header><div class="wrap">
+  <a href="/" class="wm" aria-label="Kosen home" style="text-decoration:none">K<span class="o">O</span>SEN</a>
+  <nav><a href="#look">The app</a><a href="#scoring">How scoring works</a><a href="#shoots">Booked shoots</a><a href="#tools">Tools</a><a href="#who">Who it's for</a></nav>
+  <button class="mode" id="mode" type="button" aria-label="Switch to night look"></button>
+  <a class="get" href="#download">Get the app</a>
+</div></header>
+
+<div class="hero">
+  <div class="bg"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+  <div class="wrap">
+    <div>
+      <h1 class="wm" aria-label="Kosen">K<span class="o">O</span>SEN</h1>
+      <p class="tag">A weather app.<br>Built for photographers,<br>by a photographer.</p>
+      <p class="lede">Kosen reads the forecast the way you do: light, cloud, sun angle and the hours that matter. One traffic light tells you whether a shoot looks good, and your booked shoots are lined up with the forecast for the time you start.</p>
+      <div class="stores" id="stores1"></div>
+      <p class="soon">Kosen is in testing now. Store versions are on the way.</p>
+    </div>
+    <div class="phone"><img class="grab" data-k="top" alt="Kosen forecast screen for Bath: a 15-day strip of day and night lights, today hour by hour, best daylight and best night times"></div>
+  </div>
+</div>
+
+<div class="lower">
+<section id="look" style="padding-bottom:0"><div class="wrap">
+  <p class="kick">See it in action</p>
+  <h2>The forecast, the way a photographer reads it.</h2>
+  <div class="gal" id="gal"></div>
+  <p class="mut" style="font-size:13px;margin-top:14px">Screens from the app, showing sample weather and sample bookings.</p>
+</div></section>
+
+<section id="scoring"><div class="wrap">
+  <p class="kick">How scoring works</p>
+  <h2>One light. No numbers to decode.</h2>
+  <p class="intro">Every hour, every day and every booked shoot gets a traffic light. Kosen judges day photography and night photography separately, because a clear dark sky and a bright sunny morning need very different weather.</p>
+  <div class="lights">
+    <div class="glass light" style="border-top-color:var(--g)"><div class="big" style="background:var(--g)"></div><h3>Green</h3><p>Conditions look good for shooting. Light, sky and weather are all on your side.</p></div>
+    <div class="glass light" style="border-top-color:var(--a)"><div class="big" style="background:var(--a)"></div><h3>Amber</h3><p>Some things are fine, others less so. Use your judgement. Bright overcast sits here: poor for exteriors, often lovely for interiors.</p></div>
+    <div class="glass light" style="border-top-color:var(--r)"><div class="big" style="background:var(--r)"></div><h3>Red</h3><p>The weather is likely to spoil it: heavy cloud, thick fog, heavy rain or no usable light.</p></div>
+  </div>
+  <div class="rules">
+    <div class="glass"><h3>Day photography</h3><p class="mut" style="margin-top:6px;font-size:16px">From golden hour through the daylight hours.</p><ul id="dayrules"></ul></div>
+    <div class="glass"><h3>Night photography</h3><p class="mut" style="margin-top:6px;font-size:16px">From blue hour through full dark.</p><ul id="nightrules"></ul></div>
+  </div>
+  <div class="notes">
+    <div class="glass"><b>How a day is lit</b>An hour takes the light of its weakest factor. A day only turns green with at least three green daylight hours, so one lucky hour can't make a poor day look good.</div>
+    <div class="glass"><b>The moon</b>Phase and moonrise are shown as information, not scored. Whether moonlight helps or hurts your shot is your call.</div>
+    <div class="glass"><b>Drone guidance</b>A separate light for flying, from wind, gusts, visibility, rain and cold.<p class="disc">Drone score for guidance only. Always check the CAA website and your drone's manual for advice about flying safely in poor weather conditions.</p></div>
+  </div>
+</div></section>
+
+<section id="shoots"><div class="wrap split">
+  <div>
+    <p class="kick">Built around booked shoots</p>
+    <h2>Protect the jobs already in your diary.</h2>
+    <p class="intro">Link your calendar and Kosen picks out your shoots: any event with a location, or only those with a word you choose, like JOB. Each one gets its own light and hour-by-hour detail for the time you're booked.</p>
+    <div class="steps" id="steps"></div>
+    <p class="mut" style="font-size:14px;margin-top:14px">Shoot alerts are coming in a later update.</p>
+  </div>
+  <div>
+    <div class="glass alert"><div class="h"><span class="dot" style="background:var(--a)"></span>Kosen · 48 hours to go</div><p class="ttl">JOB: Harper Interiors, Tue 16 Dec, 09:00</p><p>Cloud thickening overnight. Bright overcast from 09:00, light rain possible after 13:00.</p></div>
+    <div class="glass alert"><div class="h"><span class="dot" style="background:var(--g)"></span>Kosen · 24 hours to go</div><p class="ttl">JOB: Harper Interiors, Tue 16 Dec, 09:00</p><p>Sunny spells 09:00 to 12:00, sun low in the south-east. Light breeze. Dry until mid afternoon.</p></div>
+    <p class="mut" style="text-align:center;font-size:13px;margin-top:12px">Sample alerts, coming soon</p>
+  </div>
+</div></section>
+
+<section id="tools"><div class="wrap">
+  <p class="kick">Tools for planning the shot</p>
+  <h2>Everything you check before you set off.</h2>
+  <div class="tools" id="toolgrid"></div>
+</div></section>
+
+<section id="who"><div class="wrap">
+  <p class="kick">Who it's for</p>
+  <h2>For professionals and keen hobbyists.</h2>
+  <p class="intro">Kosen covers what every kind of photographer needs from a forecast. Extra metrics for particular kinds of work will follow.</p>
+  <div class="who" id="whoList"></div>
+  
+</div></section>
+
+<section id="download" class="dl"><div class="wrap">
+  <span class="wm" aria-label="Kosen">K<span class="o">O</span>SEN</span>
+  <p class="tag" style="margin-top:16px">Know the light before you go.</p>
+  <div class="stores" id="stores2"></div>
+  <p class="soon">Coming soon to Android and iPhone.</p>
+</div></section>
+
+<footer><div class="wrap">
+  <span class="wm" aria-label="Kosen">K<span class="o">O</span>SEN</span>
+  <a href="/privacy.html">Privacy</a><a href="/credits.html">Data sources and credits</a>
+  <span>Weather data by Open-Meteo.com (CC BY 4.0). Maps: OpenFreeMap, © OpenStreetMap contributors.</span>
+</div></footer>
+</div>
+
+<script>
+
+{
+const G='var(--g)',A='var(--a)',R='var(--r)',O='var(--o)';
+const play='<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l12 9-12 9z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+const apple='<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3c-1.2.1-2.5.9-3.2 1.9-.6.8-1.1 2-.9 3.1 1.3 0 2.5-.8 3.2-1.8.7-.9 1.1-2.1.9-3.2zM19.5 17c-.6 1.3-.9 1.9-1.7 3-1.1 1.6-2.6 3.5-4.5 3.5-1.7 0-2.1-1.1-4.4-1.1s-2.8 1.1-4.4 1.1C2.6 23.5 1 19 1 15.5 1 11 3.9 8.6 6.6 8.6c1.8 0 3 1.1 4.4 1.1 1.4 0 2.2-1.1 4.4-1.1 1.6 0 3.3.9 4.5 2.4-4 2.2-3.3 7.8-.4 6z" transform="scale(.9) translate(1.5 -1)" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+const stores=[[play,'Coming soon to','Google Play'],[apple,'Coming soon to the','App Store']];
+for(const id of ['stores1','stores2'])document.getElementById(id).innerHTML=stores.map(([i,s,b])=>`<a class="glass store" href="#download">${i}<span><small>${s}</small><b>${b}</b></span></a>`).join('');
+
+// screengrabs follow the look
+document.getElementById('gal').innerHTML=[['hour','Hour detail','Open any hour for cloud, sun, rain, wind, visibility and temperature, each with its own light.'],['nighthour','Night photography','After dark, hours are judged for night work: clear, calm and dry skies, with the moon shown alongside.'],['shoots','My shoots','Booked jobs from your calendar, each with the forecast for its start time.']].map(([k,h,t])=>`<figure><div class="phone"><img class="grab" data-k="${k}" alt="Kosen ${h} screen"></div><figcaption><b>${h}</b><span>${t}</span></figcaption></figure>`).join('');
+const grabs=n=>{for(const i of document.querySelectorAll('img.grab'))i.src=i.dataset.k==='nighthour'?'/img/night-hour.jpg':`/img/${n?'night':'day'}-${i.dataset.k}.jpg`};
+
+
+// scoring rules
+const li=([c,t])=>`<li><span class="dot" style="background:${c}"></span><span>${t}</span></li>`;
+document.getElementById('dayrules').innerHTML=[[G,'Mostly sun, no or thin high cloud, no fog, dry'],[A,'Sunny spells, high cloud, bright overcast, light drizzle at most'],[R,'Heavy low or mid cloud, no sun, thick fog or heavy rain']].map(li).join('');
+document.getElementById('nightrules').innerHTML=[[G,'Clear sky, calm, no fog, dry'],[A,'Thin high cloud, a light breeze or light rain'],[R,'Heavy cloud at any height, strong wind, thick fog or heavy rain']].map(li).join('');
+
+// shoots
+document.getElementById('steps').innerHTML=[['Linked','Paste your calendar link once. Your calendar is only read, never changed.'],['Each shoot','Its own light and the hour-by-hour forecast for your start time.'],['48 hours','Coming soon: a heads-up alert saying what the weather is now expected to do.'],['24 hours','Coming soon: a detailed alert for your start time, in time to decide go or no-go and tell the client.']].map(([n,t])=>`<div class="glass step"><span class="n">${n}</span><p style="margin:0">${t}</p></div>`).join('');
+
+// tools
+const st='stroke="currentColor" fill="none" stroke-width="1.3"';
+const pics={
+sun:`<svg width="200" height="100" viewBox="0 0 200 100" aria-hidden="true"><path d="M10 90 Q100 -10 190 90" ${st} stroke-dasharray="3 4" opacity=".6"/><path d="M10 90 H190" ${st} opacity=".4"/><circle cx="62" cy="38" r="9" fill="#e9a23b"/><path d="M62 38 L110 90" ${st} opacity=".5"/><rect x="104" y="62" width="22" height="28" ${st}/></svg>`,
+cloud:`<svg width="200" height="100" viewBox="0 0 200 100" aria-hidden="true">${[[20,20,'.25'],[60,30,'.45'],[110,15,'.6'],[30,60,'.15'],[90,55,'.35'],[140,50,'.55']].map(([x,y,o])=>`<ellipse cx="${x+20}" cy="${y+15}" rx="34" ry="16" fill="#fff" opacity="${o}"/>`).join('')}<circle cx="100" cy="50" r="4" fill="var(--acc)"/></svg>`,
+bell:`<svg width="200" height="100" viewBox="0 0 200 100" aria-hidden="true"><g transform="translate(76 18)"><path d="M10 44V28a14 14 0 0 1 28 0v16l4 5H6z" ${st}/><path d="M19 55a5 5 0 0 0 10 0" ${st}/></g><circle cx="122" cy="26" r="6" fill="var(--a)"/></svg>`,
+drone:`<svg width="200" height="100" viewBox="0 0 200 100" aria-hidden="true"><g transform="translate(70 20)" ${st}><circle cx="10" cy="10" r="9"/><circle cx="50" cy="10" r="9"/><circle cx="10" cy="50" r="9"/><circle cx="50" cy="50" r="9"/><path d="M16 16 L44 44 M44 16 L16 44"/><rect x="22" y="22" width="16" height="16" rx="3"/></g></svg>`};
+document.getElementById('toolgrid').innerHTML=[['sun','Sun tracker','The sun\'s path over your location on a map, with its height through the day, golden and blue hour. See when it clears the building next door.'],['cloud','Cloud map','Low, mid and high cloud hour by hour across the area, so you can see a gap coming or find clearer skies nearby.'],['bell','Alerts <span class="soonpill">Coming soon</span>','Factual reminders of what the weather will do, timed to your shoots. No hype, no good-or-bad verdicts.'],['drone','Drone guidance','Wind, gusts, visibility, rain and cold rolled into a separate drone light, with the safety note always beside it.']].map(([k,h,p])=>`<div class="glass tool"><div class="pic">${pics[k]}</div><h3>${h}</h3><p>${p}</p></div>`).join('');
+
+document.getElementById('whoList').innerHTML=['Architecture','Interiors','Landscape','Astro and night','Weddings and events','Portraits','Drone'].map(w=>`<span class="glass">${w}</span>`).join('');
+
+window.kosenTheme(grabs);
+}
+</script>
+</body>
+</html>

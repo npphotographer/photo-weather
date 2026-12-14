@@ -9,7 +9,7 @@ on:
         type: boolean
         default: true
       web:
-        description: Publish the web version
+        description: Publish the website (About Kosen)
         type: boolean
         default: true
   push:
@@ -53,11 +53,10 @@ jobs:
             git push
           fi
 
-      - name: Publish web version
+      # The website is the About Kosen page in website/ (Neil, 2026-12-14), not the app.
+      - name: Publish website
         if: github.event_name == 'push' || inputs.web
-        run: |
-          npx expo export --platform web
-          eas deploy --prod --non-interactive
+        run: eas deploy --prod --non-interactive --export-dir website
 
       - name: Build Android install file
         if: github.event_name == 'workflow_dispatch' && inputs.android

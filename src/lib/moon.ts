@@ -37,6 +37,8 @@ export interface MoonInfo {
   phase: MoonPhase;
   /** Share of the disc that is lit, 0–1. */
   lit: number;
+  /** Growing from new to full (lit on the right, seen from the UK) rather than shrinking. */
+  waxing: boolean;
   /** Degrees above the horizon at the middle of the hour. */
   altitude: number;
   /** Next rise or set after the hour, whichever is relevant. */
@@ -55,7 +57,7 @@ export function moonAt(time: number, lat: number, lon: number): MoonInfo {
     const when = up ? t.set : t.rise;
     if (when && when.getTime() > mid.getTime()) next = { kind: up ? 'sets' : 'rises', time: when.getTime() };
   }
-  return { phase: phaseName(ill.phase), lit: ill.fraction, altitude: pos.altitude, next };
+  return { phase: phaseName(ill.phase), lit: ill.fraction, waxing: ill.phase < 0.5, altitude: pos.altitude, next };
 }
 
 /** E.g. "Waning crescent, 18% lit, rises 03:40" or "Full moon, 99% lit, up until 06:10". */

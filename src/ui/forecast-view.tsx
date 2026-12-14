@@ -14,8 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buildDays, type ForecastDay } from '@/lib/days';
 import { brightnessSunLine, cloudLine, hourSummary, rainLine, temperatureLine, visibilityLine, windLine } from '@/lib/describe';
 import { activeProvider } from '@/lib/providers';
-import { moonAt, moonLine } from '@/lib/moon';
-import { DRONE_DISCLAIMER, droneVerdict, word, type Band, type BestSpell, type HourScore, type MainFactor, type Mode } from '@/lib/score';
+import { moonAt, moonLine, type MoonInfo } from '@/lib/moon';
+import { DRONE_DISCLAIMER, dayWindBand, droneVerdict, temperatureBand, word, type Band, type BestSpell, type HourScore, type MainFactor, type Mode } from '@/lib/score';
 import type { DayLight } from '@/lib/sun';
 import { dayLabel, formatTime } from '@/lib/time';
 import {
@@ -26,6 +26,7 @@ import {
   DroneIcon,
   EyeIcon,
   MoonIcon,
+  MoonPhaseIcon,
   PinIcon,
   RainIcon,
   SunIcon,
@@ -609,24 +610,62 @@ function HourRow({
   );
 }
 
-/** One tile of an open hour: icon, name, a plain line, and the factor's light where it counts. */
-function Tile({ icon, title, text, band, wide }: { icon: React.ReactNode; title: string; text: string; band?: Band; wide?: boolean }) {
+/** Solid traffic-light tiles don't need the glow halo behind their text. */
+const NO_HALO = { textShadowColor: 'transparent' };
+
+/**
+ * One tile of an open hour: icon with the factor's name as its heading (Neil, 2026-12-14), then a
+ * plain line; filled with the factor's traffic light where it counts. `icon` takes an optional colour so it can be drawn in the light's text colour.
+ */
+function Tile({
+  icon,
+  title,
+  text,
+  band,
+  wide,
+}: {
+  icon: (color?: string) => React.ReactNode;
+  title: string;
+  text: string;
+  band?: Band;
+  wide?: boolean;
+}) {
   const t = useTheme();
+  const bc = band ? bandColours(band) : null;
+  const flexBasis = wide ? '100%' : WEB ? '30%' : '45%';
+  // A tile with a traffic light is filled with it, so it reads at a glance (Neil, 2026-12-14,
+  // replacing the small dot that got lost on the glow).
+  const box = bc ? { backgroundColor: bc.bg, borderColor: 'transparent' } : { backgroundColor: t.tile, borderColor: t.border };
+  const fg = bc?.fg;
   return (
-    <View style={[styles.tile, { backgroundColor: t.tile, borderColor: t.border, flexBasis: wide ? '100%' : WEB ? '30%' : '45%' }]}>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        {icon}
-        {band && (
-          <View
-            accessibilityLabel={`${title}: ${word(band)}`}
-            style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: bandColours(band).bg }}
-          />
-        )}
+    <View
+      accessibilityLabel={band ? `${title}: ${word(band)}` : undefined}
+      style={[styles.tile, box, { flexBasis }]}>
+      <View style={styles.row}>
+        {icon(fg)}
+        <T w="semibold" style={{ fontSize: 16, flexShrink: 1, ...(fg ? { color: fg, ...NO_HALO } : null) }}>
+          {title}
+        </T>
       </View>
-      <T muted style={{ fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase' }}>
-        {title}
-      </T>
-      <T style={{ fontSize: 13, lineHeight: 17 }}>{text}</T>
+      <T style={{ fontSize: 13, lineHeight: 17, ...(fg ? { color: fg, ...NO_HALO } : null) }}>{text}</T>
+    </View>
+  );
+}
+
+/**
+ * The moon has no traffic light (Neil, 2026-12-14): a plain black tile with a big picture of
+ * tonight's moon, its lit part shaded in.
+ */
+function MoonTile({ moon, tz }: { moon: MoonInfo; tz: string }) {
+  return (
+    <View style={[styles.tile, { backgroundColor: '#050507', borderColor: 'transparent', flexBasis: WEB ? '30%' : '45%' }]}>
+      <View style={styles.row}>
+        <MoonPhaseIcon size={44} lit={moon.lit} waxing={moon.waxing} label={`${Math.round(moon.lit * 100)}% lit`} />
+        <T w="semibold" style={{ fontSize: 16, color: '#f3f4fb', ...NO_HALO }}>
+          Moon
+        </T>
+      </View>
+      <T style={{ fontSize: 13, lineHeight: 17, color: '#f3f4fb', ...NO_HALO }}>{moonLine(moon, tz)}</T>
     </View>
   );
 }
@@ -679,16 +718,16 @@ export function HourDetail({ h, day, tz, title }: { h: HourScore; day: ForecastD
         </T>
       )}
       <View style={styles.tiles}>
-        <Tile icon={<CloudIcon size={22} color={t.text} />} title="Cloud" text={cloudLine(p)} band={f.cloud} />
+        <Tile icon={(c) => <CloudIcon size={22} color={c ?? t.text} />} title="Cloud" text={cloudLine(p)} band={f.cloud} />
         {night ? (
-          <Tile icon={<MoonIcon size={22} color={t.text} />} title="Moon" text={moonLine(moon!, tz)} />
+          <MoonTile moon={moon!} tz={tz} />
         ) : (
-          <Tile icon={<SunIcon size={22} />} title="Sun" text={brightnessSunLine(h)} band={f.sun} />
+          <Tile icon={(c) => <SunIcon size={22} color={c} />} title="Sun" text={brightnessSunLine(h)} band={f.sun} />
         )}
-        <Tile icon={<DropIcon size={22} />} title="Rain" text={rainLine(rest, tz, day.end)} band={f.rain} />
-        <Tile icon={<WindIcon size={22} color={t.text} />} title="Wind" text={windLine(p, units)} band={f.wind} />
-        <Tile icon={<EyeIcon size={22} color={t.text} />} title={night ? 'Mist and fog' : 'Visibility'} text={visibilityLine(p)} band={f.mist} />
-        <Tile icon={<ThermometerIcon size={22} color={t.text} />} title="Temperature" text={temperatureLine(p, units)} />
+        <Tile icon={(c) => <DropIcon size={22} color={c} />} title="Rain" text={rainLine(rest, tz, day.end)} band={f.rain} />
+        <Tile icon={(c) => <WindIcon size={22} color={c ?? t.text} />} title="Wind" text={windLine(p, units)} band={f.wind ?? dayWindBand(p)} />
+        <Tile icon={(c) => <EyeIcon size={22} color={c ?? t.text} />} title={night ? 'Mist and fog' : 'Visibility'} text={visibilityLine(p)} band={f.mist ?? undefined} />
+        <Tile icon={(c) => <ThermometerIcon size={22} color={c ?? t.text} />} title="Temperature" text={temperatureLine(p, units)} band={temperatureBand(p)} />
       </View>
       <View style={styles.tiles}>
         <SummaryTile

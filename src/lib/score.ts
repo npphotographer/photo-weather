@@ -121,6 +121,38 @@ export function windBand(p: HourlyPoint): Band {
   return 'green';
 }
 
+/*
+ * Guidance lights (Neil, 2026-12-14: every tile gets a traffic light). These show on the open
+ * hour's tiles only and do NOT change the hour's own light, which stays as Neil set it on 2026-12-10.
+ */
+
+/** Day wind (handheld or quick tripod work): fine under 15 mph; breezy to 24 or gusts 28+; 25+ or gusts 40+ is red. */
+export function dayWindBand(p: HourlyPoint): Band {
+  if (p.windSpeed >= 25 || p.windGust >= 40) return 'red';
+  if (p.windSpeed >= 15 || p.windGust >= 28) return 'amber';
+  return 'green';
+}
+
+/**
+ * Temperature, from what it feels like (comfort, batteries, condensation, heat haze):
+ * 3 to 24 °C green; below 3 or 25 to 29 amber; -5 or colder, or 30 and over, red.
+ */
+export function temperatureBand(p: HourlyPoint): Band {
+  const f = p.apparentTemperature ?? p.temperature;
+  if (f <= -5 || f >= 30) return 'red';
+  if (f < 3 || f >= 25) return 'amber';
+  return 'green';
+}
+
+/**
+ * Moon, for a dark sky: below the horizon or under a quarter lit is green; up and a quarter to
+ * three-quarters lit amber; up and brighter red (washes out the stars).
+ */
+export function moonBand(m: { lit: number; altitude: number }): Band {
+  if (m.altitude <= 0 || m.lit < 0.25) return 'green';
+  return m.lit >= 0.75 ? 'red' : 'amber';
+}
+
 export function scoreHour(p: HourlyPoint, lat: number, lon: number): HourScore {
   const mid = sunPosition(p.time + HOUR / 2, lat, lon);
   const light = hourLight(p, lat, lon);

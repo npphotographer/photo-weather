@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#1d1622">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preload" href="fonts/Outfit_300Light.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="site.css?v=2036a4c8">
+<link rel="stylesheet" href="site.css?v=d14a4936">
 <script src="theme.js?v=2036a4c8"></script>
 <script>
 // Opening animation of the wordmark (Neil, 2026-12-14). Skipped when the visitor prefers less motion.
@@ -52,7 +52,8 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 <section id="look" style="padding-bottom:0"><div class="wrap">
   <p class="kick">See it in action</p>
   <h2>The forecast, the way a photographer reads it.</h2>
-  <div class="gal" id="gal"></div>
+  <div class="galnav"><button type="button" id="galPrev" aria-label="Previous screen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" id="galNext" aria-label="Next screen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div class="gal" id="gal" tabindex="0" aria-label="App screens, scroll sideways"></div>
   <p class="mut" style="font-size:13px;margin-top:14px">Screens from the app, some showing sample weather and sample bookings. Maps © OpenStreetMap contributors, OpenFreeMap, OpenMapTiles.</p>
 </div></section>
 
@@ -153,6 +154,17 @@ document.getElementById('toolgrid').innerHTML=[['sun','Sun tracker','The sun\'s 
 document.getElementById('whoList').innerHTML=['Architecture','Interiors','Landscape','Astro and night','Weddings and events','Portraits','Drone'].map(w=>`<span class="glass">${w}</span>`).join('');
 
 window.kosenTheme(grabs);
+// gallery buttons and arrow keys
+{
+  const g = document.getElementById('gal'), prev = document.getElementById('galPrev'), next = document.getElementById('galNext');
+  const step = () => (g.querySelector('figure')?.offsetWidth || 300) + 28;
+  const sync = () => { prev.disabled = g.scrollLeft < 4; next.disabled = g.scrollLeft + g.clientWidth > g.scrollWidth - 4; };
+  prev.addEventListener('click', () => g.scrollBy({ left: -step(), behavior: 'smooth' }));
+  next.addEventListener('click', () => g.scrollBy({ left: step(), behavior: 'smooth' }));
+  g.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); next.click(); } if (e.key === 'ArrowLeft') { e.preventDefault(); prev.click(); } });
+  g.addEventListener('scroll', sync, { passive: true }); addEventListener('resize', sync); sync();
+}
+
 }
 </script>
 <script>

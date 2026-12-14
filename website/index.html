@@ -11,8 +11,8 @@
 <meta name="theme-color" content="#1d1622">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preload" href="fonts/Outfit_300Light.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="site.css?v=1b8035c7">
-<script src="theme.js?v=1b8035c7"></script>
+<link rel="stylesheet" href="site.css?v=2036a4c8">
+<script src="theme.js?v=2036a4c8"></script>
 <script>
 // Opening animation of the wordmark (Neil, 2026-12-14). Skipped when the visitor prefers less motion.
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -53,7 +53,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   <p class="kick">See it in action</p>
   <h2>The forecast, the way a photographer reads it.</h2>
   <div class="gal" id="gal"></div>
-  <p class="mut" style="font-size:13px;margin-top:14px">Screens from the app, showing sample weather and sample bookings.</p>
+  <p class="mut" style="font-size:13px;margin-top:14px">Screens from the app, some showing sample weather and sample bookings. Maps © OpenStreetMap contributors, OpenFreeMap, OpenMapTiles.</p>
 </div></section>
 
 <section id="scoring"><div class="wrap">
@@ -129,8 +129,8 @@ const stores=[[play,'Coming soon to','Google Play'],[apple,'Coming soon to the',
 for(const id of ['stores1','stores2'])document.getElementById(id).innerHTML=stores.map(([i,s,b])=>`<a class="glass store" href="#download">${i}<span><small>${s}</small><b>${b}</b></span></a>`).join('');
 
 // screengrabs follow the look
-document.getElementById('gal').innerHTML=[['hour','Hour detail','Open any hour for cloud, sun, rain, wind, visibility and temperature, each with its own light.'],['nighthour','Night photography','After dark, hours are judged for night work: clear, calm and dry skies, with the moon shown alongside.'],['shoots','My shoots','Booked jobs from your calendar, each with the forecast for its start time.']].map(([k,h,t])=>`<figure><div class="phone"><img class="grab" data-k="${k}" alt="Kosen ${h} screen"></div><figcaption><b>${h}</b><span>${t}</span></figcaption></figure>`).join('');
-const grabs=n=>{for(const i of document.querySelectorAll('img.grab'))i.src=i.dataset.k==='nighthour'?'img/night-hour.jpg':`img/${n?'night':'day'}-${i.dataset.k}.jpg`};
+document.getElementById('gal').innerHTML=[['hour','Hour detail','Open any hour for cloud, sun, rain, wind, visibility and temperature, each with its own light.'],['nighthour','Night photography','After dark, hours are judged for night work: clear, calm and dry skies, with the moon shown alongside.'],['sun','Sun tracker','The sun\'s path round your location on a map, with its height through the day and golden and blue hour.'],['cloud','Cloud map','Low, mid and high cloud hour by hour across the area, to spot a gap coming.'],['shoots','My shoots','Booked jobs from your calendar, each with the forecast for its start time.']].map(([k,h,t])=>`<figure><div class="phone"><img class="grab" data-k="${k}" alt="Kosen ${h} screen"></div><figcaption><b>${h}</b><span>${t}</span></figcaption></figure>`).join('');
+const grabs=n=>{for(const i of document.querySelectorAll('img.grab'))i.src=i.dataset.k==='nighthour'?'img/night-hour.jpg':i.dataset.k==='hour'?'img/day-hour.jpg':['sun','cloud'].includes(i.dataset.k)?`img/${i.dataset.k}.jpg`:`img/${n?'night':'day'}-${i.dataset.k}.jpg`};
 
 
 // scoring rules

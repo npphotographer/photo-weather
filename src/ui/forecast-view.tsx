@@ -613,8 +613,8 @@ function HourRow({
 const NO_HALO = { textShadowColor: 'transparent' };
 
 /**
- * One tile of an open hour: icon, name and a plain line, filled with the factor's traffic light
- * where it counts. `icon` takes an optional colour so it can be drawn in the light's text colour.
+ * One tile of an open hour: icon with the factor's name as its heading (Neil, 2026-12-14), then a
+ * plain line; filled with the factor's traffic light where it counts. `icon` takes an optional colour so it can be drawn in the light's text colour.
  */
 function Tile({
   icon,
@@ -640,10 +640,12 @@ function Tile({
     <View
       accessibilityLabel={band ? `${title}: ${word(band)}` : undefined}
       style={[styles.tile, box, { flexBasis }]}>
-      <View style={styles.row}>{icon(fg)}</View>
-      <T muted={!fg} style={{ fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase', ...(fg ? { color: fg, opacity: 0.85, ...NO_HALO } : null) }}>
-        {title}
-      </T>
+      <View style={styles.row}>
+        {icon(fg)}
+        <T w="semibold" style={{ fontSize: 16, flexShrink: 1, ...(fg ? { color: fg, ...NO_HALO } : null) }}>
+          {title}
+        </T>
+      </View>
       <T style={{ fontSize: 13, lineHeight: 17, ...(fg ? { color: fg, ...NO_HALO } : null) }}>{text}</T>
     </View>
   );
